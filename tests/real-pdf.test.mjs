@@ -30,3 +30,21 @@ test('image-only redaction removes source text and metadata',async()=>{
  const exported=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
  try{const page=await exported.getPage(1);assert.equal((await page.getTextContent()).items.length,0);assert.equal((await page.getAnnotations()).length,0);assert.notEqual((await exported.getMetadata()).info.Title,'PRIVATE_METADATA');const canvas=createCanvas(200,200);await page.render({canvasContext:canvas.getContext('2d'),viewport:page.getViewport({scale:1})}).promise;assert.deepEqual(Array.from(canvas.getContext('2d').getImageData(50,100,1,1).data),[0,0,0,255])}finally{await exported.destroy();await view.destroy()}
 });
+
+const layout=new Function(html.slice(html.indexOf('function posterLayout('),html.indexOf('const posterDialog='))+';return posterLayout')();
+const dimensions={width:400,height:300,paperWidth:210,paperHeight:297,margin:10,overlap:10};
+test('poster layout preserves overlap and rejects excessive sheets',()=>{
+ const p=layout(dimensions);assert.equal(p.cols,3);assert.equal(p.rows,2);assert.equal(p.tiles.length,6);assert.equal(p.tiles[1].x,180);assert.equal(p.tiles[3].y,267);
+ assert.throws(()=>layout({...dimensions,overlap:190}),/Invalid/);
+ assert.throws(()=>layout({...dimensions,width:10000,height:10000}),/100 sheets/);
+});
+test('poster PDF has six correctly sized A4 sheets',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const image=createCanvas(400,300);image.naturalWidth=400;image.naturalHeight=300;
+ const ctx=image.getContext('2d');ctx.fillStyle='red';ctx.fillRect(0,0,400,300);
+ const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/jpeg')]));return c}};
+ const make=new Function('lib','document',html.slice(html.indexOf('async function makePosterPDF('),html.indexOf('async function producePoster('))+';return makePosterPDF')(lib,document);
+ const bytes=await make({...dimensions,...layout(dimensions)},image);
+ const pdf=await lib.PDFDocument.load(bytes);assert.equal(pdf.getPageCount(),6);
+ for(const page of pdf.getPages()){assert.ok(Math.abs(page.getWidth()-210*72/25.4)<.01);assert.ok(Math.abs(page.getHeight()-297*72/25.4)<.01)}
+});
