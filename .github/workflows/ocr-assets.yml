@@ -1,0 +1,21 @@
+name: OCR assets
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/provision-ocr.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paperwork-ocr-assets
+          path: vendor/ocr/
+          if-no-files-found: error
