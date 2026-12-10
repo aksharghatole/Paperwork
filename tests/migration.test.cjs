@@ -28,3 +28,25 @@ test('batch OCR validates all approved rows before atomic checkpoint',()=>{
  assert.ok(apply.indexOf('changes.push')<apply.indexOf('checkpoint();'));
  assert.match(apply,/if\(batchRunning\|\|busy\|\|hasRedactions\(\)\)return/);
 });
+
+const wordValidation=script.slice(script.indexOf('function validateWordFile('),script.indexOf('function updateWordChoice('));
+const validateWord=vm.runInNewContext(wordValidation+'\nvalidateWordFile');
+test('conversion accepts supported nonempty documents only',()=>{
+ for(const ext of ['docx','doc','odt','rtf','txt'])assert.equal(validateWord({name:'test.'+ext,size:100}),'');
+ assert.ok(validateWord({name:'test.exe',size:100}));
+ assert.ok(validateWord({name:'test.docx',size:0}));
+ assert.ok(validateWord({name:'test.docx',size:20*1024*1024+1}));
+});
+const responseReader=script.slice(script.indexOf('async function readConvertedPDF('),script.indexOf("$('directConvert').onclick="));
+const readConverted=vm.runInNewContext('const MAX_CONVERT_RESULT=64*1024*1024;'+responseReader+'\nreadConvertedPDF',{Blob,TextDecoder});
+test('conversion response validates PDF signature and content type',async()=>{
+ const response=(body,type='application/pdf',headers={})=>new Response(body,{headers:{'content-type':type,...headers}});
+ assert.equal((await readConverted(response('%PDF-1.7'))).size,8);
+ await assert.rejects(readConverted(response('not PDF')),/not a PDF/);
+ await assert.rejects(readConverted(response('%PDF-1.7','text/html')),/did not return a PDF/);
+ await assert.rejects(readConverted(response('%PDF-1.7','application/pdf',{'content-length':'67108865'})),/exceeds/);
+});
+test('direct conversion checks capability before upload',()=>{
+ const direct=script.slice(script.indexOf("$('directConvert').onclick="),script.indexOf("$('closeConvert').onclick="));
+ assert.ok(direct.indexOf('paperwork_direct_conversion')<direct.indexOf("method:'POST'"));
+});
