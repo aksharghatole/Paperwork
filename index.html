@@ -28,7 +28,7 @@
 <footer class="statusbar"><span id="status" class="status" role="status">Loading PDF engine…</span><button id="prev" data-needs>‹</button><span id="position">0 / 0</span><button id="next" data-needs>›</button><span class="sep"></span><div class="viewtools" aria-label="Zoom controls"><button id="minus" data-needs aria-label="Zoom out">−</button><label><input id="zoom" class="zoominput" type="number" min="10" max="500" value="100" data-needs aria-label="Zoom percentage">%</label><button id="plus" data-needs aria-label="Zoom in">+</button><select id="fitSelect" data-needs aria-label="Zoom mode"><option value="manual">Custom</option><option value="page" selected>Fit page</option><option value="width">Fit width</option><option value="actual">Actual size</option></select></div></footer>
 <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden><input id="imagefile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
 <dialog id="textdialog" class="dialog"><h2>Add or edit text</h2><p>Text will be added at the selected position. Original PDF text is not modified.</p><textarea id="textvalue" placeholder="Type here…" maxlength="4000"></textarea><menu><button id="cancelText">Cancel</button><button id="confirmText" class="primary">Apply</button></menu></dialog>
-<dialog id="workspaceTools" class="dialog" aria-labelledby="workspaceToolsTitle"><h2 id="workspaceToolsTitle">Document tools</h2><p id="workspaceSummary"></p><button id="reviewText" data-needs>Reviewed searchable text</button><button id="toolsMerge">Merge PDF</button> <button id="toolsRedact">Export redacted copy</button><h3>Export selected pages</h3><label for="pageRange">Page numbers or ranges</label><input id="pageRange" maxlength="2000" placeholder="1, 3-5"><p id="rangeStatus" role="status"></p><menu><button id="closeWorkspaceTools">Close</button><button id="exportRange" class="primary">Export pages</button></menu></dialog><dialog id="reviewTextDialog" class="dialog"><h2>Reviewed searchable text</h2><p>Enter a transcription of the scanned page. This is an approximate invisible search layer, not position-matched OCR.</p><textarea id="reviewTextValue" maxlength="20000" aria-label="Reviewed text"></textarea><p id="reviewTextStatus" role="status"></p><menu><button id="recognizeReviewText">Recognize English</button><button id="cancelReviewText">Cancel</button><button id="applyReviewText">Apply</button></menu></dialog><dialog id="redactDialog" class="dialog" aria-labelledby="redactTitle"><h2 id="redactTitle">Export a redacted copy</h2><p id="redactSummary"></p><p>This creates a new image-only PDF. Black redaction regions are baked into the page pixels. Original PDF text, OCR layers, links, forms, attachments and original metadata are not copied. All pages lose selectable text and vector detail. The source document is unchanged.</p><p><strong>Check every page carefully.</strong> Only marked areas are covered. Sensitive content outside those areas remains visible. Whiteout and ordinary annotations are not redaction marks. Review the downloaded copy before sharing it.</p><label><input type="checkbox" id="redactConfirm"> I reviewed the marked areas and understand this creates an image-only copy.</label><p id="redactStatus" role="status"></p><menu><button id="closeRedact">Cancel</button><button id="downloadRedacted" class="primary" disabled>Download redacted PDF</button></menu></dialog><dialog id="replaceDialog" class="dialog"><h2>Replace PDF text</h2><p>Original text:</p><div class="original" id="originalText"></div><p>Enter replacement text. Leave it empty to cover the original text. This visually replaces text; the underlying original text remains in a normal export. Not for confidential redaction.</p><textarea id="replacementText" maxlength="4000" aria-label="Replacement text"></textarea><div class="replace-options"><label>Size <input id="replaceSize" type="number" min="1" max="500" step="0.1"></label><label>Text <input id="replaceColor" type="color" value="#000000"></label><label>Cover <input id="replaceBg" type="color" value="#ffffff"></label><label><input id="replaceFit" type="checkbox" checked> Fit original width</label></div><menu><button id="cancelReplace">Cancel</button><button id="confirmReplace" class="primary">Apply replacement</button></menu></dialog>
+<dialog id="workspaceTools" class="dialog" aria-labelledby="workspaceToolsTitle"><h2 id="workspaceToolsTitle">Document tools</h2><p id="workspaceSummary"></p><button id="reviewText" data-needs>Reviewed searchable text</button><button id="batchOCR">Batch English OCR</button><button id="toolsMerge">Merge PDF</button> <button id="toolsRedact">Export redacted copy</button><h3>Export selected pages</h3><label for="pageRange">Page numbers or ranges</label><input id="pageRange" maxlength="2000" placeholder="1, 3-5"><p id="rangeStatus" role="status"></p><menu><button id="closeWorkspaceTools">Close</button><button id="exportRange" class="primary">Export pages</button></menu></dialog><dialog id="reviewTextDialog" class="dialog"><h2>Reviewed searchable text</h2><p>Enter a transcription of the scanned page. This is an approximate invisible search layer, not position-matched OCR.</p><textarea id="reviewTextValue" maxlength="20000" aria-label="Reviewed text"></textarea><p id="reviewTextStatus" role="status"></p><menu><button id="recognizeReviewText">Recognize English</button><button id="cancelReviewText">Cancel</button><button id="applyReviewText">Apply</button></menu></dialog><dialog id="batchOCRDialog" class="dialog" aria-labelledby="batchOCRTitle"><h2 id="batchOCRTitle">Batch English OCR</h2><p>Choose up to 8 pages. Recognition uses locally hosted English OCR assets. Original pages with existing text, annotations or previously applied OCR are skipped. Review and approve each result before applying them together. Invisible text is extractable; not for redaction.</p><label for="batchOCRRange">Page numbers or ranges</label><input id="batchOCRRange" maxlength="2000" type="text"><menu><button id="startBatchOCR" class="primary">Recognize selected pages</button><button id="stopBatchOCR" disabled>Stop after current page</button></menu><p id="batchOCROffline" role="status"></p><p id="batchOCRStatus" role="status"></p><div id="batchOCRResults" style="max-height:40vh;overflow:auto"></div><menu><button id="closeBatchOCR">Discard / close</button><button id="applyBatchOCR" class="primary" disabled>Apply approved text</button></menu></dialog><dialog id="redactDialog" class="dialog" aria-labelledby="redactTitle"><h2 id="redactTitle">Export a redacted copy</h2><p id="redactSummary"></p><p>This creates a new image-only PDF. Black redaction regions are baked into the page pixels. Original PDF text, OCR layers, links, forms, attachments and original metadata are not copied. All pages lose selectable text and vector detail. The source document is unchanged.</p><p><strong>Check every page carefully.</strong> Only marked areas are covered. Sensitive content outside those areas remains visible. Whiteout and ordinary annotations are not redaction marks. Review the downloaded copy before sharing it.</p><label><input type="checkbox" id="redactConfirm"> I reviewed the marked areas and understand this creates an image-only copy.</label><p id="redactStatus" role="status"></p><menu><button id="closeRedact">Cancel</button><button id="downloadRedacted" class="primary" disabled>Download redacted PDF</button></menu></dialog><dialog id="replaceDialog" class="dialog"><h2>Replace PDF text</h2><p>Original text:</p><div class="original" id="originalText"></div><p>Enter replacement text. Leave it empty to cover the original text. This visually replaces text; the underlying original text remains in a normal export. Not for confidential redaction.</p><textarea id="replacementText" maxlength="4000" aria-label="Replacement text"></textarea><div class="replace-options"><label>Size <input id="replaceSize" type="number" min="1" max="500" step="0.1"></label><label>Text <input id="replaceColor" type="color" value="#000000"></label><label>Cover <input id="replaceBg" type="color" value="#ffffff"></label><label><input id="replaceFit" type="checkbox" checked> Fit original width</label></div><menu><button id="cancelReplace">Cancel</button><button id="confirmReplace" class="primary">Apply replacement</button></menu></dialog>
 <dialog id="sigdialog" class="dialog"><h2>Draw your signature</h2><p>Draw with your mouse, stylus or finger. This creates a visual signature, not a digital certificate.</p><canvas id="sigcanvas" width="780" height="300"></canvas><menu><button id="clearSig">Clear</button><button id="cancelSig">Cancel</button><button id="confirmSig" class="primary">Use signature</button></menu></dialog>
 <script type="module">
 const $=id=>document.getElementById(id), svgNS='http://www.w3.org/2000/svg';
@@ -156,6 +156,92 @@ $('recognizeReviewText').onclick=async()=>{
  finally{if(worker)try{await worker.terminate()}catch{}if(canvas){canvas.width=0;canvas.height=0}busy=false;controls();for(const id of ['recognizeReviewText','applyReviewText','cancelReviewText','reviewTextValue'])$(id).disabled=false}
 };
 $('reviewTextDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+
+// Batch recognition: one worker, bounded pages, explicit review and one atomic undo checkpoint.
+const batchDialog=$('batchOCRDialog');let batchRows=[],batchRunning=false,batchStop=false;
+function batchSelection(){
+ const indexes=parsePageRange($('batchOCRRange').value,pages.length);
+ if(indexes.length>8)throw Error('Choose at most 8 pages per batch.');
+ return indexes;
+}
+function batchControls(){
+ let valid=false;try{batchSelection();valid=true}catch{}
+ $('startBatchOCR').disabled=batchRunning||!valid;
+ $('stopBatchOCR').disabled=!batchRunning||batchStop;
+ $('batchOCRRange').disabled=batchRunning;
+ $('closeBatchOCR').disabled=batchRunning;
+ $('applyBatchOCR').disabled=batchRunning||!batchRows.some(r=>r.approve?.checked&&r.input.value.trim());
+ for(const row of batchRows){if(row.approve)row.approve.disabled=batchRunning;if(row.input)row.input.disabled=batchRunning}
+}
+function clearBatchRows(){batchRows=[];$('batchOCRResults').replaceChildren()}
+function checkBatchRange(){clearBatchRows();try{const selected=batchSelection();$('batchOCRStatus').textContent=selected.length+' selected pages. Recognize to begin.'}catch(e){$('batchOCRStatus').textContent=e.message}batchControls()}
+$('batchOCR').onclick=()=>{if(busy||!ready||!pages.length||hasRedactions())return;workspaceTools.close();$('batchOCRRange').value=String(current+1);batchStop=false;checkBatchRange();batchDialog.showModal();};
+$('batchOCRRange').oninput=checkBatchRange;
+$('closeBatchOCR').onclick=()=>{if(!batchRunning)batchDialog.close()};
+batchDialog.addEventListener('cancel',e=>{if(batchRunning)e.preventDefault()});
+batchDialog.addEventListener('close',clearBatchRows);
+$('stopBatchOCR').onclick=()=>{batchStop=true;$('batchOCRStatus').textContent='Stopping after the current page…';batchControls()};
+function batchResult(index,p,message,text=null){
+ const box=document.createElement('section'),heading=document.createElement('h3'),note=document.createElement('p');
+ box.className='range-box';heading.textContent='Page '+(index+1)+' · '+p.name;note.textContent=message;box.append(heading,note);
+ const row={index,id:p.id,source:p.source,number:p.number,approve:null,input:null};
+ if(text!==null){
+  const label=document.createElement('label'),input=document.createElement('textarea'),approve=document.createElement('input'),check=document.createElement('label');
+  input.rows=5;input.maxLength=20000;input.value=text;input.setAttribute('aria-label','Review page '+(index+1)+' text');input.id='batchText-'+(index+1);
+  label.htmlFor=input.id;label.textContent='Reviewed text';approve.type='checkbox';approve.setAttribute('aria-label','Approve page '+(index+1));check.append(approve,' Approve this page');
+  input.oninput=()=>{approve.checked=false;batchControls()};approve.onchange=batchControls;box.append(label,input,check);row.input=input;row.approve=approve;
+ }
+ batchRows.push(row);$('batchOCRResults').append(box);batchControls();
+}
+$('startBatchOCR').onclick=async()=>{
+ if(busy||batchRunning||!ready)return;
+ let indexes;try{indexes=batchSelection()}catch(e){$('batchOCRStatus').textContent=e.message;return}
+ clearBatchRows();batchRunning=true;batchStop=false;busy=true;controls();batchControls();
+ let worker=null,completed=0,position=0;
+ const progress=message=>{if(!batchStop)$('batchOCRStatus').textContent='Page '+(position+1)+' of '+indexes.length+' · '+message};
+ try{
+  for(const index of indexes){
+   if(batchStop)break;
+   const p=pages[index];let canvas;
+   try{
+    progress('Checking page '+(index+1));
+    if(p.marks.length||p.ocrText){batchResult(index,p,'Skipped: annotations or previously applied OCR.');continue}
+    const page=await sources.get(p.source).view.getPage(p.number),existing=await page.getTextContent();
+    if(existing.items.some(item=>typeof item.str==='string'&&item.str.trim())){batchResult(index,p,'Skipped: already contains searchable text.');continue}
+    if(batchStop)break;
+    if(!worker){progress('Loading local OCR engine…');worker=await createPDFOCRWorker(progress)}
+    if(batchStop)break;
+    const base=page.getViewport({scale:1}),scale=Math.min(3,2200/Math.max(base.width,base.height),Math.sqrt(5000000/(base.width*base.height))),vp=page.getViewport({scale});
+    canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(vp.width));canvas.height=Math.max(1,Math.ceil(vp.height));
+    await page.render({canvasContext:canvas.getContext('2d'),viewport:vp,background:'white'}).promise;
+    const {data}=await worker.recognize(canvas),text=data.text.trim();
+    if(text.length>20000)throw Error('Text exceeds 20,000 characters.');
+    batchResult(index,p,text?'Correct any recognition errors, then approve.':'No text recognized. Enter reviewed text or leave unapproved.',text);completed++;
+   }catch(e){batchResult(index,p,'Recognition failed: '+(e?.message||String(e)));if(!worker)break}
+   finally{if(canvas){canvas.width=0;canvas.height=0}position++}
+  }
+  $('batchOCRStatus').textContent=(batchStop?'Stopped. ':position<indexes.length?'Batch ended early. ':'Batch complete. ')+completed+' pages ready for review. No document changes yet.';
+ }finally{if(worker)try{await worker.terminate()}catch{}batchRunning=false;busy=false;controls();batchControls()}
+};
+$('applyBatchOCR').onclick=async()=>{
+ if(batchRunning||busy||hasRedactions())return;
+ const chosen=batchRows.filter(r=>r.approve?.checked);if(!chosen.length)return;
+ batchRunning=true;busy=true;controls();batchControls();
+ try{
+  const check=await lib.PDFDocument.create(),font=await check.embedFont(lib.StandardFonts.Helvetica),changes=[];
+  for(const row of chosen){
+   const p=pages[row.index];
+   if(!p||p.id!==row.id||p.source!==row.source||p.number!==row.number||p.marks.length||p.ocrText)throw Error('Page '+(row.index+1)+' changed; rerun recognition.');
+   const lines=normalizeOCRText(row.input.value);
+   for(const line of lines)try{font.encodeText(line)}catch{throw Error('Page '+(row.index+1)+' has unsupported font characters. Correct before applying.')}
+   changes.push({p,text:lines.join('\n')});
+  }
+  checkpoint();for(const change of changes)change.p.ocrText=change.text;
+  batchDialog.close();status(changes.length+' pages updated with reviewed OCR. Undo restores all of them.');
+ }catch(e){$('batchOCRStatus').textContent=e.message+' No batch changes applied.'}
+ finally{batchRunning=false;busy=false;controls();batchControls()}
+};
+// Add the reviewed text in original PDF page coordinates, independent of viewport rotation.
 
 const redactDialog=$('redactDialog');
 function redactionPlan(){
