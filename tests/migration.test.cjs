@@ -16,3 +16,15 @@ test('ordinary save checks redactions before export',()=>assert.match(script,/as
 const range=script.slice(script.indexOf('function parsePageRange'),script.indexOf('const workspaceTools='));
 test('page ranges preserve order and deduplicate',()=>assert.deepEqual(Array.from(vm.runInNewContext(range+"\nparsePageRange('3,1-3',5)")),[2,0,1]));
 test('invalid ranges rejected',()=>assert.throws(()=>vm.runInNewContext(range+"\nparsePageRange('5-2',5)"),/ascend/));
+
+const batch=script.slice(script.indexOf('function batchSelection(){'),script.indexOf('function batchControls(){'));
+function selectBatch(value,total){return vm.runInNewContext(range+batch+'\nbatchSelection()', {pages:Array(total),$:()=>({value})})}
+test('batch OCR accepts ordered unique pages',()=>assert.deepEqual(Array.from(selectBatch('4,1-3,4',10)),[3,0,1,2]));
+test('batch OCR rejects more than eight pages',()=>assert.throws(()=>selectBatch('1-9',10),/at most 8/));
+test('batch OCR rejects nonexistent pages',()=>assert.throws(()=>selectBatch('11',10),/within/));
+test('batch OCR validates all approved rows before atomic checkpoint',()=>{
+ const apply=script.slice(script.indexOf("$('applyBatchOCR').onclick="),script.indexOf('const redactDialog='));
+ assert.ok(apply.includes('changes.push'));
+ assert.ok(apply.indexOf('changes.push')<apply.indexOf('checkpoint();'));
+ assert.match(apply,/if\(batchRunning\|\|busy\|\|hasRedactions\(\)\)return/);
+});
