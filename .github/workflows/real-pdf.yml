@@ -1,0 +1,17 @@
+name: Real PDF integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit --no-fund pdf-lib@1.17.1 pdfjs-dist@4.10.38
+      - run: node --test tests/real-pdf.test.mjs
