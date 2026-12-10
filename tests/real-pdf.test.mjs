@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as lib from 'pdf-lib';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+const html=fs.readFileSync('index.html','utf8');
+const norm=html.slice(html.indexOf('function normalizeOCRText'),html.indexOf('async function addOCRLayer'));
+const layer=html.slice(html.indexOf('async function addOCRLayer'),html.indexOf('// Reviewed manual transcription'));
+const addOCRLayer=new Function('lib',norm+layer+';return addOCRLayer')(lib);
+test('real PDF export contains reviewed searchable text',async()=>{
+ const original=await lib.PDFDocument.create();original.addPage([600,800]);
+ const bytes=await original.save();
+ const view=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
+ const out=await lib.PDFDocument.create(),[dest]=await out.copyPages(original,[0]);out.addPage(dest);
+ const font=await out.embedFont(lib.StandardFonts.Helvetica);
+ await addOCRLayer(out,dest,{view},{number:1,ocrText:'Paperwork searchable test'},font);
+ const exported=await pdfjs.getDocument({data:await out.save(),isEvalSupported:false}).promise;
+ try{const page=await exported.getPage(1);const content=await page.getTextContent();assert.ok(content.items.some(i=>i.str.includes('Paperwork searchable test')))}finally{await exported.destroy();await view.destroy()}
+});
+
+test('image-only redaction removes source text and metadata',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const original=await lib.PDFDocument.create();original.setTitle('PRIVATE_METADATA');const p=original.addPage([200,200]);p.drawText('PRIVATE_TEXT',{x:20,y:100,size:16});
+ const view=await pdfjs.getDocument({data:await original.save(),isEvalSupported:false}).promise;
+ const sources=new Map([['source',{view}]]);
+ const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')]));return c}};
+ const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
+ const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(lib,sources,document,()=>({}));
+ const bytes=await fn([{p:{source:'source',number:1,w:200,h:200,extra:0,marks:[{type:'redact'}]},scale:1,w:200,h:200,regions:[{x:10,y:70,w:180,h:60}]}]);
+ const exported=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
+ try{const page=await exported.getPage(1);assert.equal((await page.getTextContent()).items.length,0);assert.equal((await page.getAnnotations()).length,0);assert.notEqual((await exported.getMetadata()).info.Title,'PRIVATE_METADATA');const canvas=createCanvas(200,200);await page.render({canvasContext:canvas.getContext('2d'),viewport:page.getViewport({scale:1})}).promise;assert.deepEqual(Array.from(canvas.getContext('2d').getImageData(50,100,1,1).data),[0,0,0,255])}finally{await exported.destroy();await view.destroy()}
+});

@@ -8,7 +8,7 @@ A static, local-first browser PDF editor. No backend, sign-in, database, or API 
 Open `index.html` in a modern desktop or mobile browser with internet access (required to fetch the pinned PDF.js and pdf-lib modules). If your browser blocks local file access, run `python -m http.server 8000` in this folder and open http://localhost:8000/.
 
 ## Deployment
-Push `index.html` and this README to a GitHub repository. Under Settings → Pages, select Deploy from a branch, choose main and / (root), then Save. Alternatively use a static site host. No build step required.
+Push `index.html` and this README to a GitHub repository. Under Settings → Pages, select GitHub Actions as the source. The Paperwork Pages workflow provisions local OCR assets and deploys the static site. For other static hosts, run `node scripts/provision-ocr.mjs` first and publish `index.html` and `vendor/`.
 
 ## Features and limitations
 Open and merge PDFs, drag to reorder pages, duplicate, rotate, delete and extract pages, add/move/delete text overlays, pen strokes, highlights, rectangles, whiteout, images, and handwritten visual signatures. Undo/redo, zoom, fit and PDF export.
@@ -23,3 +23,7 @@ JavaScript syntax checked using Node. Browser interactions tested with simulated
 - Use the footer percentage field, +/−, Fit page, Fit width, or Actual size. Ctrl/Cmd + wheel or +/− zooms around the document; Ctrl/Cmd + 0 fits the page. Hand mode allows mouse panning and touch scrolling.
 - Choose **Edit PDF text** and click a selectable horizontal text run. Change the replacement, size, text color, background cover, and fit-width setting. Leave replacement blank to visually cover the run. Undo and redo are supported.
 - This is visual replacement, not native content-stream editing or secure redaction. Original text remains in the exported PDF, and added replacement text is rasterized in the overlay. Complex fonts, vertical/rotated text runs, scans, and patterned backgrounds may not work as expected. Do not use this tool to remove sensitive information.
+
+## Searchable scanned pages
+
+Open Document tools → Reviewed searchable text. Recognize English or enter a manual transcription, review the result and apply it before saving. The invisible text layer is approximate, not word-position matched. OCR runs locally; automatic recognition requires the provisioned assets. Real PDF export and browser recognition still require verification.
