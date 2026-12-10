@@ -27,3 +27,7 @@ JavaScript syntax checked using Node. Browser interactions tested with simulated
 ## Searchable scanned pages
 
 Open Document tools → Reviewed searchable text. Recognize English or enter a manual transcription, review the result and apply it before saving. The invisible text layer is approximate, not word-position matched. OCR runs locally; automatic recognition requires the provisioned assets. Real PDF export and browser recognition still require verification.
+
+## Batch English OCR
+
+Open Document tools → Batch English OCR. Select up to eight pages using numbers or ranges (for example, 1,3-5). Recognition reuses one local worker and skips pages with existing searchable text, annotations or previously applied OCR. Review and explicitly approve each result. Applying approved pages creates one undo checkpoint. Stop requests take effect between pages. Save PDF to export the invisible searchable layers. Full offline operation is not yet supported.
