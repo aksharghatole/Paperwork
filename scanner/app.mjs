@@ -1,7 +1,7 @@
 import {cropRect,fitPage,filterPixels,MAX_PAGES,MAX_EDGE,MAX_FILE,textLayerLines} from './core.mjs';
 const $=id=>document.getElementById(id),make=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
 let pages=[],current=0,busy=false;
-const embedded=window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='paperwork'&&(()=>{try{const parentURL=new URL(document.referrer);return parentURL.origin===location.origin&&[new URL('../paperwork/',location.href).pathname,new URL('../paperwork/index.html',location.href).pathname].includes(parentURL.pathname)}catch{return false}})();
+const embedded=window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='paperwork'&&(()=>{try{const parentURL=new URL(document.referrer);return parentURL.origin===location.origin&&[new URL('../',location.href).pathname,new URL('../index.html',location.href).pathname].includes(parentURL.pathname)}catch{return false}})();
 if(embedded){$('sendPaperwork').hidden=false;document.title='Paperwork — Scan pages';document.querySelector('header').hidden=true;document.querySelector('h1').textContent='Scan pages';}
 
 const selected=()=>pages[current],edges=['left','top','right','bottom'],controls=['camera','files','clear','rotate','reset','apply','ocr','copy','text','pdf','sendPaperwork','jpeg','txt','size','searchable','mode','threshold',...edges];
