@@ -13,7 +13,7 @@ Push `index.html` and this README to a GitHub repository. Under Settings → Pag
 ## Features and limitations
 Open and merge PDFs, drag to reorder pages, duplicate, rotate, delete and extract pages, add/move/delete text overlays, pen strokes, highlights, rectangles, whiteout, images, and handwritten visual signatures. Undo/redo, zoom, fit and PDF export.
 
-PDF file bytes stay in browser memory; the app fetches its libraries from jsDelivr. Export copies original PDF pages and adds rasterized annotation overlays. Added text is not searchable; original page content is not deliberately rasterized. Whiteout is NOT secure redaction. Existing PDF text cannot be directly edited at the content-stream level; the visual replacement tool is described below. Password-protected PDFs, certificate signatures, forms and advanced PDF features are not guaranteed. Save before closing or refreshing; no persistent storage. Existing digital signatures may become invalid. Do not rely on this version for sensitive/legal records without testing.
+PDF file bytes stay in browser memory; the app fetches its libraries from jsDelivr. Export copies original PDF pages and adds rasterized annotation overlays. Added text is not searchable; original page content is not deliberately rasterized. Whiteout and visual text replacement are not secure redaction: they preserve the underlying source content. Existing PDF text cannot be directly edited at the content-stream level; the visual replacement tool is described below. Password-protected PDFs, certificate signatures, forms and advanced PDF features are not guaranteed. Save before closing or refreshing; no persistent storage. Existing digital signatures may become invalid. Do not rely on this version for sensitive/legal records without testing.
 
 ## Testing and verification
 JavaScript syntax checked using Node. Browser interactions tested with simulated PDF engines, not actual PDF parsing/export. Network restriction prevented fetching actual external libraries during testing.
@@ -23,6 +23,12 @@ JavaScript syntax checked using Node. Browser interactions tested with simulated
 - Use the footer percentage field, +/−, Fit page, Fit width, or Actual size. Ctrl/Cmd + wheel or +/− zooms around the document; Ctrl/Cmd + 0 fits the page. Hand mode allows mouse panning and touch scrolling.
 - Choose **Edit PDF text** and click a selectable horizontal text run. Change the replacement, size, text color, background cover, and fit-width setting. Leave replacement blank to visually cover the run. Undo and redo are supported.
 - This is visual replacement, not native content-stream editing or secure redaction. Original text remains in the exported PDF, and added replacement text is rasterized in the overlay. Complex fonts, vertical/rotated text runs, scans, and patterned backgrounds may not work as expected. Do not use this tool to remove sensitive information.
+
+## Redacted-copy export
+
+Use **Redact area** and **Export redacted copy** for a separate, image-only copy with the marked regions baked into page pixels. This export does not copy the source PDF's text/OCR layers, links, forms, attachments, or metadata; it also loses searchable text and vector detail. The original file is left unchanged. Ordinary PDF export, whiteout, and visual text replacement remain separate workflows and do not remove underlying source content.
+
+Review every exported page before sharing it. Only the marked areas are covered, so sensitive content outside those marks remains visible. Keep in mind that other copies, browser downloads, and file history are outside this tool's control. This is a cautious export workflow, not a security certification; verify the actual output for your needs.
 
 ## Searchable scanned pages
 
