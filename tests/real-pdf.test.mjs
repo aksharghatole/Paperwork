@@ -41,10 +41,27 @@ test('poster layout preserves overlap and rejects excessive sheets',()=>{
 test('poster PDF has six correctly sized A4 sheets',async()=>{
  const {createCanvas}=await import('@napi-rs/canvas');
  const image=createCanvas(400,300);image.naturalWidth=400;image.naturalHeight=300;
- const ctx=image.getContext('2d');ctx.fillStyle='red';ctx.fillRect(0,0,400,300);
+ const ctx=image.getContext('2d');ctx.fillStyle='#ff0000';ctx.fillRect(0,0,180,300);
+ ctx.fillStyle='#0000ff';ctx.fillRect(180,0,10,300);
+ ctx.fillStyle='#00ff00';ctx.fillRect(190,0,210,300);
  const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/jpeg')]));return c}};
  const make=new Function('lib','document',html.slice(html.indexOf('async function makePosterPDF('),html.indexOf('async function producePoster('))+';return makePosterPDF')(lib,document);
  const bytes=await make({...dimensions,...layout(dimensions)},image);
  const pdf=await lib.PDFDocument.load(bytes);assert.equal(pdf.getPageCount(),6);
  for(const page of pdf.getPages()){assert.ok(Math.abs(page.getWidth()-210*72/25.4)<.01);assert.ok(Math.abs(page.getHeight()-297*72/25.4)<.01)}
+ // Render real output: the same 10 mm blue overlap must appear on both adjacent sheets.
+ const view=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
+ const pt=mm=>mm*72/25.4;
+ async function render(n){const page=await view.getPage(n),viewport=page.getViewport({scale:1});const c=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));const context=c.getContext('2d');await page.render({canvasContext:context,viewport}).promise;return (x,y)=>Array.from(context.getImageData(Math.round(pt(x)),Math.round(pt(y)),1,1).data).slice(0,3)}
+ const color=(actual,expected)=>assert.ok(actual.every((v,i)=>Math.abs(v-expected[i])<35),`Expected ${expected}, got ${actual}`);
+ try{
+  const first=await render(1),second=await render(2),last=await render(6);
+  color(first(50,50),[255,0,0]);
+  color(first(195,50),[0,0,255]);
+  color(second(15,50),[0,0,255]);
+  color(second(50,50),[0,255,0]);
+  color(second(5,50),[255,255,255]); // clipping keeps the left margin blank
+  color(last(20,20),[0,255,0]);
+  color(last(100,100),[255,255,255]); // no image beyond the final partial tile
+ }finally{await view.destroy()}
 });
