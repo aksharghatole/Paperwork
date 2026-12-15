@@ -317,7 +317,10 @@ $('startBatchOCR').onclick=async()=>{
    try{
     progress('Checking page '+(index+1));
     if(p.marks.length||p.ocrText){batchResult(index,p,'Skipped: annotations or previously applied OCR.');continue}
-    const page=await sources.get(p.source).view.getPage(p.number),existing=await page.getTextContent();
+    const page=await sources.get(p.source).view.getPage(p.number);
+    if(batchStop)break;
+    const existing=await page.getTextContent();
+    if(batchStop)break;
     if(existing.items.some(item=>typeof item.str==='string'&&item.str.trim())){batchResult(index,p,'Skipped: already contains searchable text.');continue}
     if(batchStop)break;
     if(!worker){progress('Loading local OCR engine…');worker=await createPDFOCRWorker(progress)}
