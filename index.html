@@ -277,7 +277,7 @@ function batchControls(){
  $('stopBatchOCR').disabled=!batchRunning||batchStop;
  $('batchOCRRange').disabled=batchRunning;
  $('closeBatchOCR').disabled=batchRunning;
- $('applyBatchOCR').disabled=batchRunning||!batchRows.some(r=>r.approve?.checked&&r.input.value.trim());
+ $('applyBatchOCR').disabled=batchRunning||!batchRows.some(r=>r.approve?.checked)||batchRows.some(r=>r.approve?.checked&&!r.input.value.trim());
  for(const row of batchRows){if(row.approve)row.approve.disabled=batchRunning;if(row.input)row.input.disabled=batchRunning}
 }
 function clearBatchRows(){batchRows=[];$('batchOCRResults').replaceChildren()}
@@ -345,6 +345,7 @@ $('startBatchOCR').onclick=async()=>{
 $('applyBatchOCR').onclick=async()=>{
  if(batchRunning||busy||hasRedactions())return;
  const chosen=batchRows.filter(r=>r.approve?.checked);if(!chosen.length)return;
+ if(chosen.some(r=>!r.input.value.trim())){$('batchOCRStatus').textContent='Approved pages must contain reviewed text. Unapprove empty pages or enter text.';return}
  batchRunning=true;busy=true;controls();batchControls();
  try{
   const check=await lib.PDFDocument.create(),font=await check.embedFont(lib.StandardFonts.Helvetica),changes=[];
