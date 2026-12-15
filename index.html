@@ -298,7 +298,10 @@ function batchResult(index,p,message,text=null){
   label.htmlFor=input.id;label.textContent='Reviewed text';approve.type='checkbox';approve.setAttribute('aria-label','Approve page '+(index+1));check.append(approve,' Approve this page');
   input.oninput=()=>{approve.checked=false;batchControls()};approve.onchange=batchControls;box.append(label,input,check);row.input=input;row.approve=approve;
  }
- batchRows.push(row);$('batchOCRResults').append(box);batchControls();
+ const next=batchRows.findIndex(r=>r.index>index);
+ if(next<0){batchRows.push(row);$('batchOCRResults').append(box)}
+ else{$('batchOCRResults').insertBefore(box,batchRows[next].box);batchRows.splice(next,0,row)}
+ batchControls();
 }
 $('startBatchOCR').onclick=async()=>{
  if(busy||batchRunning||!ready)return;
