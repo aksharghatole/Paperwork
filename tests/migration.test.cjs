@@ -99,3 +99,26 @@ test('batch OCR cancellation discards in-flight recognition and permits retry',a
  assert.equal(ctx.batchRows.length,2);
  assert.match(status.textContent,/^Batch complete\. 2 pages ready/);
 });
+
+test('batch OCR cancellation during inspection does not create review rows',async()=>{
+ const handler=script.slice(script.indexOf("$('startBatchOCR').onclick="),script.indexOf("$('applyBatchOCR').onclick="));
+ for(const stage of ['load','text']){
+  const button={},status={};
+  let inspected=0,workers=0;
+  const page={getTextContent:async()=>{inspected++;ctx.batchStop=true;return {items:[{str:'Existing text'}]}}};
+  const ctx={busy:false,batchRunning:false,ready:true,batchStop:false,batchRows:[],
+   pages:[{marks:[],source:1,number:1}],
+   sources:new Map([[1,{view:{getPage:async()=>{if(stage==='load')ctx.batchStop=true;return page}}}]]),
+   $:id=>id==='startBatchOCR'?button:status,batchSelection:()=>[0],
+   controls:()=>{},batchControls:()=>{},
+   createPDFOCRWorker:async()=>{workers++;throw Error('Unexpected OCR worker')},
+   batchResult:()=>ctx.batchRows.push({})};
+  vm.runInNewContext(handler,ctx);
+  await button.onclick();
+  assert.equal(inspected,stage==='load'?0:1);
+  assert.equal(workers,0);
+  assert.equal(ctx.batchRows.length,0);
+  assert.equal(ctx.busy,false);
+  assert.match(status.textContent,/^Stopped\. 0 pages ready/);
+ }
+});
