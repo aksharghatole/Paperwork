@@ -74,3 +74,28 @@ test('batch OCR final-page failure preserves reviewed rows and reports retry',as
  assert.equal(ctx.batchRows.length,2);
  assert.match(status.textContent,/^Batch complete\. 2 pages ready/);
 });
+
+test('batch OCR cancellation discards in-flight recognition and permits retry',async()=>{
+ const handler=script.slice(script.indexOf("$('startBatchOCR').onclick="),script.indexOf("$('applyBatchOCR').onclick="));
+ const button={},status={},rows=[];
+ let calls=0,terminated=0;
+ const page={getTextContent:async()=>({items:[]}),getViewport:()=>({width:100,height:100}),render:()=>({promise:Promise.resolve()})};
+ const ctx={busy:false,batchRunning:false,ready:true,batchStop:false,batchRows:rows,
+ pages:[{marks:[],source:1,number:1},{marks:[],source:1,number:2}],
+ sources:new Map([[1,{view:{getPage:async()=>page}}]]),
+ $:id=>id==='startBatchOCR'?button:status,batchSelection:()=>[0,1],
+ controls:()=>{},batchControls:()=>{},document:{createElement:()=>({getContext:()=>({})})},
+ createPDFOCRWorker:async()=>({recognize:async()=>{if(++calls===2)ctx.batchStop=true;return {data:{text:'Reviewed text'}}},terminate:async()=>{terminated++}}),
+ batchResult:(index,p,message,text)=>ctx.batchRows.push({index,input:text?{value:text}:null,box:{remove(){}}})};
+ vm.runInNewContext(handler,ctx);
+ await button.onclick();
+ assert.match(status.textContent,/^Stopped\. 1 pages ready/);
+ assert.equal(ctx.batchRows.length,1);
+ assert.equal(ctx.batchRows[0].input.value,'Reviewed text');
+ assert.equal(terminated,1);
+ assert.equal(ctx.busy,false);
+ await button.onclick();
+ assert.equal(calls,3);
+ assert.equal(ctx.batchRows.length,2);
+ assert.match(status.textContent,/^Batch complete\. 2 pages ready/);
+});
