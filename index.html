@@ -308,7 +308,7 @@ $('startBatchOCR').onclick=async()=>{
  batchRows=batchRows.filter(r=>r.input);
  indexes=indexes.filter(index=>!batchRows.some(r=>r.index===index));
  batchRunning=true;batchStop=false;busy=true;controls();batchControls();
- let worker=null,completed=batchRows.length,position=0;
+ let worker=null,completed=batchRows.length,position=0,failed=false;
  const progress=message=>{if(!batchStop)$('batchOCRStatus').textContent='Page '+(position+1)+' of '+indexes.length+' · '+message};
  try{
   for(const index of indexes){
@@ -330,10 +330,10 @@ $('startBatchOCR').onclick=async()=>{
     if(batchStop)break;
     if(text.length>20000)throw Error('Text exceeds 20,000 characters.');
     batchResult(index,p,text?'Correct any recognition errors, then approve.':'No text recognized. Enter reviewed text or leave unapproved.',text);completed++;
-   }catch(e){batchResult(index,p,'Recognition failed: '+(e?.message||String(e)));if(worker){try{await worker.terminate()}catch{}worker=null}break}
+   }catch(e){failed=true;batchResult(index,p,'Recognition failed: '+(e?.message||String(e)));if(worker){try{await worker.terminate()}catch{}worker=null}break}
    finally{if(canvas){canvas.width=0;canvas.height=0}position++}
   }
-  $('batchOCRStatus').textContent=(batchStop?'Stopped. ':position<indexes.length?'Batch ended early. ':'Batch complete. ')+completed+' pages ready for review. No document changes yet.';
+  $('batchOCRStatus').textContent=(batchStop?'Stopped. ':failed?'Recognition failed. Retry unfinished pages. ':position<indexes.length?'Batch ended early. ':'Batch complete. ')+completed+' pages ready for review. No document changes yet.';
  }finally{if(worker)try{await worker.terminate()}catch{}batchRunning=false;busy=false;controls();batchControls()}
 };
 $('applyBatchOCR').onclick=async()=>{
