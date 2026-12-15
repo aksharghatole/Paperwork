@@ -291,7 +291,7 @@ $('stopBatchOCR').onclick=()=>{batchStop=true;$('batchOCRStatus').textContent='S
 function batchResult(index,p,message,text=null){
  const box=document.createElement('section'),heading=document.createElement('h3'),note=document.createElement('p');
  box.className='range-box';heading.textContent='Page '+(index+1)+' · '+p.name;note.textContent=message;box.append(heading,note);
- const row={index,id:p.id,source:p.source,number:p.number,approve:null,input:null};
+ const row={index,id:p.id,source:p.source,number:p.number,approve:null,input:null,box};
  if(text!==null){
   const label=document.createElement('label'),input=document.createElement('textarea'),approve=document.createElement('input'),check=document.createElement('label');
   input.rows=5;input.maxLength=20000;input.value=text;input.setAttribute('aria-label','Review page '+(index+1)+' text');input.id='batchText-'+(index+1);
@@ -303,8 +303,12 @@ function batchResult(index,p,message,text=null){
 $('startBatchOCR').onclick=async()=>{
  if(busy||batchRunning||!ready)return;
  let indexes;try{indexes=batchSelection()}catch(e){$('batchOCRStatus').textContent=e.message;return}
- clearBatchRows();batchRunning=true;batchStop=false;busy=true;controls();batchControls();
- let worker=null,completed=0,position=0;
+ // Keep successful transcriptions on retry; remove only failed/skipped rows.
+ for(const row of batchRows.filter(r=>!r.input))row.box.remove();
+ batchRows=batchRows.filter(r=>r.input);
+ indexes=indexes.filter(index=>!batchRows.some(r=>r.index===index));
+ batchRunning=true;batchStop=false;busy=true;controls();batchControls();
+ let worker=null,completed=batchRows.length,position=0;
  const progress=message=>{if(!batchStop)$('batchOCRStatus').textContent='Page '+(position+1)+' of '+indexes.length+' · '+message};
  try{
   for(const index of indexes){
@@ -321,10 +325,12 @@ $('startBatchOCR').onclick=async()=>{
     const base=page.getViewport({scale:1}),scale=Math.min(3,2200/Math.max(base.width,base.height),Math.sqrt(5000000/(base.width*base.height))),vp=page.getViewport({scale});
     canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(vp.width));canvas.height=Math.max(1,Math.ceil(vp.height));
     await page.render({canvasContext:canvas.getContext('2d'),viewport:vp,background:'white'}).promise;
+    if(batchStop)break;
     const {data}=await worker.recognize(canvas),text=data.text.trim();
+    if(batchStop)break;
     if(text.length>20000)throw Error('Text exceeds 20,000 characters.');
     batchResult(index,p,text?'Correct any recognition errors, then approve.':'No text recognized. Enter reviewed text or leave unapproved.',text);completed++;
-   }catch(e){batchResult(index,p,'Recognition failed: '+(e?.message||String(e)));if(!worker)break}
+   }catch(e){batchResult(index,p,'Recognition failed: '+(e?.message||String(e)));if(worker){try{await worker.terminate()}catch{}worker=null}break}
    finally{if(canvas){canvas.width=0;canvas.height=0}position++}
   }
   $('batchOCRStatus').textContent=(batchStop?'Stopped. ':position<indexes.length?'Batch ended early. ':'Batch complete. ')+completed+' pages ready for review. No document changes yet.';
