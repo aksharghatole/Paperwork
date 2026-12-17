@@ -296,7 +296,8 @@ function batchResult(index,p,message,text=null){
   const label=document.createElement('label'),input=document.createElement('textarea'),approve=document.createElement('input'),check=document.createElement('label');
   input.rows=5;input.maxLength=20000;input.value=text;input.setAttribute('aria-label','Review page '+(index+1)+' text');input.id='batchText-'+(index+1);
   label.htmlFor=input.id;label.textContent='Reviewed text';approve.type='checkbox';approve.setAttribute('aria-label','Approve page '+(index+1));check.append(approve,' Approve this page');
-  input.oninput=()=>{approve.checked=false;batchControls()};approve.onchange=()=>{if(approve.checked&&!input.value.trim()){approve.checked=false;$('batchOCRStatus').textContent='Page '+(index+1)+': enter reviewed text before approving.'}batchControls()};box.append(label,input,check);row.input=input;row.approve=approve;
+  const feedback=document.createElement('p');feedback.id=input.id+'-feedback';feedback.setAttribute('role','status');input.setAttribute('aria-describedby',feedback.id);
+  input.oninput=()=>{approve.checked=false;feedback.textContent='';batchControls()};approve.onchange=()=>{feedback.textContent='';if(approve.checked&&!input.value.trim()){approve.checked=false;feedback.textContent='Enter reviewed text before approving.'}batchControls()};box.append(label,input,check,feedback);row.input=input;row.approve=approve;
  }
  const next=batchRows.findIndex(r=>r.index>index);
  if(next<0){batchRows.push(row);$('batchOCRResults').append(box)}
