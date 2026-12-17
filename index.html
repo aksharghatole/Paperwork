@@ -103,7 +103,7 @@ async function readConvertedPDF(response){
  if(!response.ok)throw Error('Converter returned HTTP '+response.status+'.');
  if(!/^application\/pdf(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error('Converter did not return a PDF.');
  const declared=response.headers.get('content-length');
- if(declared!==null&&Number(declared)>MAX_CONVERT_RESULT)throw Error('Converted PDF exceeds 64 MiB.');
+ if(declared!==null){const length=Number(declared);if(!/^[0-9]+$/.test(declared)||!Number.isSafeInteger(length)||length<0)throw Error('Converter returned an invalid content length.');if(length>MAX_CONVERT_RESULT)throw Error('Converted PDF exceeds 64 MiB.');}
  if(!response.body)throw Error('Streaming response unavailable.');
  const reader=response.body.getReader(),chunks=[];let size=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_CONVERT_RESULT)throw Error('Converted PDF exceeds 64 MiB.');chunks.push(value)}}

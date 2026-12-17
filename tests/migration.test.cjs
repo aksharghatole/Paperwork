@@ -198,3 +198,12 @@ test('batch apply exports only approved edits with one undo checkpoint',async()=
  assert.equal(closed,1);
  assert.equal(ctx.busy,false);
 });
+
+test('converted PDF response rejects invalid content lengths before streaming',async()=>{
+ const source=script.slice(script.indexOf('async function readConvertedPDF('),script.indexOf("$('directConvert').onclick"));
+ assert.ok(source.startsWith('async function readConvertedPDF('));
+ const makeResponse=declared=>({ok:true,headers:{get(name){return name==='content-type'?'application/pdf':name==='content-length'?declared:null}},body:{getReader(){throw Error('stream should not be read')}}});
+ const context=vm.createContext({MAX_CONVERT_RESULT:64*1024*1024,Blob,TextDecoder});
+ vm.runInContext(source,context);
+ for(const value of ['Infinity','NaN','-1','1.5','9007199254740993','',' ','1e3','0x10','1,2']){context.response=makeResponse(value);await assert.rejects(vm.runInContext('readConvertedPDF(response)',context),/invalid content length/);}
+});
