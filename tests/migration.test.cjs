@@ -62,7 +62,7 @@ test('batch OCR final-page failure preserves reviewed rows and reports retry',as
  $:id=>id==='startBatchOCR'?button:status,batchSelection:()=>[0,1],
  controls:()=>{},batchControls:()=>{},document:{createElement:()=>({getContext:()=>({})})},
  createPDFOCRWorker:async()=>({recognize:async()=>{if(++calls===2)throw Error('synthetic failure');return {data:{text:'Reviewed text'}}},terminate:async()=>{terminated++}}),
- batchResult:(index,p,message,text)=>ctx.batchRows.push({index,input:text?{value:text}:null,box:{remove(){}}})};
+ batchResult:(index,p,message,text,retryable=false)=>ctx.batchRows.push({index,input:text?{value:text}:null,retryable,box:{remove(){}}})};
  vm.runInNewContext(handler,ctx);
  await button.onclick();
  assert.match(status.textContent,/^Recognition failed\. Retry unfinished pages\. 1 pages ready/);
@@ -86,7 +86,7 @@ test('batch OCR cancellation discards in-flight recognition and permits retry',a
  $:id=>id==='startBatchOCR'?button:status,batchSelection:()=>[0,1],
  controls:()=>{},batchControls:()=>{},document:{createElement:()=>({getContext:()=>({})})},
  createPDFOCRWorker:async()=>({recognize:async()=>{if(++calls===2)ctx.batchStop=true;return {data:{text:'Reviewed text'}}},terminate:async()=>{terminated++}}),
- batchResult:(index,p,message,text)=>ctx.batchRows.push({index,input:text?{value:text}:null,box:{remove(){}}})};
+ batchResult:(index,p,message,text,retryable=false)=>ctx.batchRows.push({index,input:text?{value:text}:null,retryable,box:{remove(){}}})};
  vm.runInNewContext(handler,ctx);
  await button.onclick();
  assert.match(status.textContent,/^Stopped\. 1 pages ready/);
@@ -121,4 +121,80 @@ test('batch OCR cancellation during inspection does not create review rows',asyn
   assert.equal(ctx.busy,false);
   assert.match(status.textContent,/^Stopped\. 0 pages ready/);
  }
+});
+
+
+test('batch retry preserves edited approvals and terminal skips and retries failure with fresh worker',async()=>{
+ const handler=script.slice(script.indexOf("$('startBatchOCR').onclick="),script.indexOf("$('applyBatchOCR').onclick="));
+ const button={},status={},seen=[],workers=[];let attempt=0,removed=0;
+ const approved={index:0,input:{value:'Corrected transcription'},approve:{checked:true},box:{remove(){assert.fail('review removed')}}};
+ const skipped={index:1,input:null,box:{remove(){assert.fail('skip removed')}}};
+ const failed={index:2,retryable:true,input:null,box:{remove(){removed++}}};
+ const page={getTextContent:async()=>({items:[]}),getViewport:()=>({width:100,height:100}),render:()=>({promise:Promise.resolve()})};
+ const ctx={busy:false,batchRunning:false,ready:true,batchStop:false,batchRows:[approved,skipped,failed],
+  pages:[1,2,3].map(number=>({marks:[],source:1,number})),
+  sources:new Map([[1,{view:{getPage:async n=>{seen.push(n);return page}}}]]),
+  $:id=>id==='startBatchOCR'?button:status,batchSelection:()=>[0,1,2],
+  controls:()=>{},batchControls:()=>{},document:{createElement:()=>({getContext:()=>({})})},
+  createPDFOCRWorker:async()=>{const worker={terminated:0,recognize:async()=>{if(++attempt===1)throw Error('synthetic failure');return {data:{text:'New transcription'}}},terminate:async()=>{worker.terminated++}};workers.push(worker);return worker},
+  batchResult:(index,p,message,text,retryable=false)=>ctx.batchRows.push({index,input:text===null?null:{value:text},retryable,box:{remove(){removed++}}})};
+ vm.runInNewContext(handler,ctx);
+ await button.onclick();
+ assert.match(status.textContent,/1 pages ready/);
+ assert.equal(ctx.batchRows[0],approved);
+ assert.equal(ctx.batchRows[1],skipped);
+ assert.equal(approved.approve.checked,true);
+ assert.equal(approved.input.value,'Corrected transcription');
+ await button.onclick();
+ assert.deepEqual(seen,[3,3]);
+ assert.equal(removed,2);
+ assert.equal(workers.length,2);
+ assert.deepEqual(workers.map(w=>w.terminated),[1,1]);
+ assert.match(status.textContent,/2 pages ready/);
+ assert.equal(ctx.batchRows[2].input.value,'New transcription');
+ await button.onclick();
+ assert.deepEqual(seen,[3,3]);
+});
+
+test('review rows cannot be silently discarded by range edits or Escape',()=>{
+ const controls=script.slice(script.indexOf('const batchDialog='),script.indexOf('function batchResult('));
+ const elements=new Map(),listeners={};let clears=0,focuses=0;
+ const $=id=>{if(!elements.has(id))elements.set(id,{value:'1-3',addEventListener:(event,callback)=>{listeners[event]=callback},replaceChildren:()=>{clears++},focus:()=>{focuses++}});return elements.get(id)};
+ const ctx={pages:[{},{},{}],$,parsePageRange:value=>{if(value!=='1-3')throw Error('Invalid');return [0,1,2]}};
+ vm.runInNewContext(controls,ctx);
+ vm.runInNewContext("batchRows=[{index:0,input:{value:'Corrected'},approve:{checked:true}}];batchControls()",ctx);
+ assert.equal($('batchOCRRange').disabled,true);
+ assert.equal($('resetBatchOCR').disabled,false);
+ assert.equal($('startBatchOCR').textContent,'Retry unfinished pages');
+ $('batchOCRRange').oninput();
+ assert.equal(clears,0);
+ let prevented=false;
+ listeners.cancel({preventDefault(){prevented=true}});
+ assert.equal(prevented,true);
+ assert.match($('batchOCRStatus').textContent,/Review results are kept/);
+ assert.equal(vm.runInNewContext('batchRows[0].approve.checked',ctx),true);
+ $('resetBatchOCR').onclick();
+ assert.equal(clears,1);
+ assert.equal(focuses,1);
+ assert.equal($('batchOCRRange').disabled,false);
+ assert.equal($('applyBatchOCR').disabled,true);
+ assert.equal($('startBatchOCR').textContent,'Recognize selected pages');
+});
+
+test('batch apply exports only approved edits with one undo checkpoint',async()=>{
+ const handler=script.slice(script.indexOf("$('applyBatchOCR').onclick="),script.indexOf('const redactDialog='));
+ const button={},status={},pages=[{id:1,source:1,number:1,marks:[]},{id:2,source:1,number:2,marks:[]}];
+ let checkpoints=0,closed=0;
+ const rows=pages.map((p,index)=>({index,id:p.id,source:p.source,number:p.number,approve:{checked:index===0},input:{value:index===0?'Reviewed correction':'Unapproved OCR'}}));
+ const ctx={pages,batchRows:rows,batchRunning:false,busy:false,hasRedactions:()=>false,
+  $:id=>id==='applyBatchOCR'?button:status,batchControls(){},controls(){},
+  lib:{PDFDocument:{create:async()=>({embedFont:async()=>({encodeText(){}})})},StandardFonts:{Helvetica:'Helvetica'}},
+  normalizeOCRText:value=>[value],checkpoint(){checkpoints++},batchDialog:{close(){closed++}},status(){}};
+ vm.runInNewContext(handler,ctx);
+ await button.onclick();
+ assert.equal(pages[0].ocrText,'Reviewed correction');
+ assert.equal(pages[1].ocrText,undefined);
+ assert.equal(checkpoints,1);
+ assert.equal(closed,1);
+ assert.equal(ctx.busy,false);
 });
