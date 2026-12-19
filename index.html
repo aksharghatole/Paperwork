@@ -339,7 +339,7 @@ $('startBatchOCR').onclick=async()=>{
     await page.render({canvasContext:canvas.getContext('2d'),viewport:vp,background:'white'}).promise;
     if(batchStop)break;
     const {data}=await worker.recognize(canvas),text=data.text.trim();
-    if(batchStop)break;
+    // Stop after the current recognition, not before saving its completed result.
     if(text.length>20000)throw Error('Text exceeds 20,000 characters.');
     batchResult(index,p,text?'Correct any recognition errors, then approve.':'No text recognized. Enter reviewed text or leave unapproved.',text);completed++;
    }catch(e){failed=true;batchResult(index,p,'Recognition failed: '+(e?.message||String(e)),null,true);if(worker){try{await worker.terminate()}catch{}worker=null}break}
