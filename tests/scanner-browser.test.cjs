@@ -16,6 +16,10 @@ test('scanner imports image and hands PDF to same-origin parent',{timeout:90000}
  assert.equal(await frame.locator('#text').inputValue(),'Reviewed text');
  await frame.locator('#reset').click();
  assert.equal(await frame.locator('#text').inputValue(),'Reviewed text');
+ page.once('dialog',dialog=>dialog.dismiss());
+ await frame.locator('#ocr').click();
+ assert.equal(await frame.locator('#text').inputValue(),'Reviewed text');
+ assert.match(await frame.locator('#status').textContent(),/Recognition cancelled/);
  await frame.locator('#rotate').click();
  assert.equal(await frame.locator('#text').inputValue(),'');
  await frame.locator('#sendPaperwork').click({timeout:15000});
