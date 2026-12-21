@@ -76,6 +76,7 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
  const image=await original.embedPng(sourceImage.toBuffer('image/png'));
  first.drawImage(image,{x:130,y:130,width:12,height:12});
  const second=original.addPage([300,200]);
+ second.drawRectangle({x:0,y:0,width:300,height:200,color:lib.rgb(0,1,0)});
  second.setCropBox(20,10,180,120);second.setRotation(lib.degrees(90));
  second.drawText('PRIVATE_PAGE_TWO_TEXT',{x:40,y:80,size:14});
  const form=original.getForm(),field=form.createTextField('PRIVATE_FORM_FIELD');
@@ -90,8 +91,9 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
  const pages=[];
  for(let n=1;n<=view.numPages;n++){
   const page=await view.getPage(n),viewport=page.getViewport({scale:1});
-  pages.push({p:{source,number:n,w:viewport.width,h:viewport.height,extra:0,marks:n===1?[{type:'redact',x:10,y:70,w:180,h:60}]:[]},
-    scale:1,w:Math.ceil(viewport.width),h:Math.ceil(viewport.height),regions:n===1?[{x:10,y:70,w:180,h:60}]:[]});
+  const regions=n===1?[{x:10,y:70,w:180,h:60}]:[{x:20,y:30,w:40,h:40}];
+  pages.push({p:{source,number:n,w:viewport.width,h:viewport.height,extra:0,marks:regions.map(r=>({type:'redact',...r}))},
+    scale:1,w:Math.ceil(viewport.width),h:Math.ceil(viewport.height),regions});
  }
  const bytes=await fn(pages),exported=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
  try{
@@ -107,8 +109,17 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
   assert.equal(output.catalog.lookup(lib.PDFName.of('Names')),undefined);
   assert.equal(output.getPageCount(),2);
   assert.ok(!Buffer.from(bytes).includes(Buffer.from('PRIVATE_ATTACHMENT_PAYLOAD_123')));
-  const crop=await exported.getPage(2),viewport=crop.getViewport({scale:1});
-  assert.ok(Math.abs(viewport.width-120)<.01);
-  assert.ok(Math.abs(viewport.height-180)<.01);
+  async function renderedPixels(n){
+   const page=await exported.getPage(n),viewport=page.getViewport({scale:1});
+   const canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));
+   await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+   return {viewport,pixel:(x,y)=>Array.from(canvas.getContext('2d').getImageData(x,y,1,1).data)};
+  }
+  const firstPixels=await renderedPixels(1),secondPixels=await renderedPixels(2);
+  assert.deepEqual(firstPixels.pixel(50,100),[0,0,0,255]);
+  assert.deepEqual(secondPixels.pixel(40,50),[0,0,0,255]);
+  assert.ok(secondPixels.pixel(90,50)[1]>220,'unmarked pixels on the rotated/cropped page remain visible');
+  assert.ok(Math.abs(secondPixels.viewport.width-120)<.01);
+  assert.ok(Math.abs(secondPixels.viewport.height-180)<.01);
  }finally{await exported.destroy();await view.destroy()}
 });
