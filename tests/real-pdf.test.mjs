@@ -64,3 +64,51 @@ test('poster PDF has six correctly sized A4 sheets',async()=>{
   color(last(100,100),[255,255,255]); // no image beyond the final partial tile
  }finally{await view.destroy()}
 });
+
+test('redacted copy flattens every page and drops forms, attachments, annotations and source metadata',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const original=await lib.PDFDocument.create();
+ original.setTitle('PRIVATE_SOURCE_TITLE');original.setAuthor('PRIVATE_SOURCE_AUTHOR');
+ const first=original.addPage([200,200]);
+ first.drawText('PRIVATE_PAGE_ONE_TEXT',{x:20,y:100,size:16});
+ const sourceImage=createCanvas(12,12),imageContext=sourceImage.getContext('2d');
+ imageContext.fillStyle='#00ff00';imageContext.fillRect(0,0,12,12);
+ const image=await original.embedPng(sourceImage.toBuffer('image/png'));
+ first.drawImage(image,{x:130,y:130,width:12,height:12});
+ const second=original.addPage([300,200]);
+ second.setCropBox(20,10,180,120);second.setRotation(lib.degrees(90));
+ second.drawText('PRIVATE_PAGE_TWO_TEXT',{x:40,y:80,size:14});
+ const form=original.getForm(),field=form.createTextField('PRIVATE_FORM_FIELD');
+ field.setText('PRIVATE_FORM_VALUE');field.addToPage(first,{x:20,y:20,width:100,height:20});
+ await original.attach(Buffer.from('PRIVATE_ATTACHMENT_PAYLOAD_123'),'private.txt',{mimeType:'text/plain'});
+ const sourceBytes=await original.save();
+ const view=await pdfjs.getDocument({data:sourceBytes,isEvalSupported:false}).promise;
+ const source='multi-page-source',sources=new Map([[source,{view}]]);
+ const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')]));return c}};
+ const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
+ const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(lib,sources,document,()=>({}));
+ const pages=[];
+ for(let n=1;n<=view.numPages;n++){
+  const page=await view.getPage(n),viewport=page.getViewport({scale:1});
+  pages.push({p:{source,number:n,w:viewport.width,h:viewport.height,extra:0,marks:n===1?[{type:'redact',x:10,y:70,w:180,h:60}]:[]},
+    scale:1,w:Math.ceil(viewport.width),h:Math.ceil(viewport.height),regions:n===1?[{x:10,y:70,w:180,h:60}]:[]});
+ }
+ const bytes=await fn(pages),exported=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
+ try{
+  assert.equal(exported.numPages,2);
+  for(let n=1;n<=2;n++){
+   const page=await exported.getPage(n);
+   assert.equal((await page.getTextContent()).items.length,0);
+   assert.equal((await page.getAnnotations()).length,0);
+  }
+  assert.equal((await exported.getMetadata()).info.Title,'Redacted copy');
+  const output=await lib.PDFDocument.load(bytes);
+  assert.equal(output.getForm().getFields().length,0);
+  assert.equal(output.catalog.lookup(lib.PDFName.of('Names')),undefined);
+  assert.equal(output.getPageCount(),2);
+  assert.ok(!Buffer.from(bytes).includes(Buffer.from('PRIVATE_ATTACHMENT_PAYLOAD_123')));
+  const crop=await exported.getPage(2),viewport=crop.getViewport({scale:1});
+  assert.ok(Math.abs(viewport.width-120)<.01);
+  assert.ok(Math.abs(viewport.height-180)<.01);
+ }finally{await exported.destroy();await view.destroy()}
+});
