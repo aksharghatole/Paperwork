@@ -109,7 +109,6 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
   assert.equal(output.catalog.lookup(lib.PDFName.of('Names')),undefined);
   assert.equal(output.getPageCount(),2);
   assert.ok(!Buffer.from(bytes).includes(Buffer.from('PRIVATE_ATTACHMENT_PAYLOAD_123')));
-  const {createCanvas}=await import('@napi-rs/canvas');
   async function renderedPixels(n){
    const page=await exported.getPage(n),viewport=page.getViewport({scale:1});
    const canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));
