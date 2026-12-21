@@ -108,7 +108,7 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
   assert.equal(output.getPageCount(),2);
   assert.ok(!Buffer.from(bytes).includes(Buffer.from('PRIVATE_ATTACHMENT_PAYLOAD_123')));
   const crop=await exported.getPage(2),viewport=crop.getViewport({scale:1});
-  assert.ok(Math.abs(viewport.width-180)<.01);
-  assert.ok(Math.abs(viewport.height-120)<.01);
+  assert.ok(Math.abs(viewport.width-120)<.01);
+  assert.ok(Math.abs(viewport.height-180)<.01);
  }finally{await exported.destroy();await view.destroy()}
 });
