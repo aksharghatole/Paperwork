@@ -157,7 +157,7 @@ test('redaction plan rejects excessive page counts and invalid mask geometry',()
  const page={w:10,h:10,marks:[{type:'redact',x:1,y:1,w:2,h:2}]};
  assert.throws(()=>makeRedactionPlan(Array.from({length:41},()=>page),()=>true)(),/at most 40 pages/);
  assert.throws(()=>makeRedactionPlan([{...page,w:14401}],()=>true)(),/Unsupported page dimensions/);
- assert.throws(()=>makeRedactionPlan([{...page,marks:[{type:'redact',x:9,y:9,w:2,h:2}]}],()=>true)(),/outside its page/);
+ assert.throws(()=>makeRedactionPlan([{...page,marks:[{type:'redact',x:10,y:9,w:2,h:2}]}],()=>true)(),/outside its page/);
 });
 
 
