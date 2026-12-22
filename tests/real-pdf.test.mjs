@@ -204,3 +204,17 @@ test('cancelled annotation draft or untouched selection does not mutate a mark',
  rollbackCancelledMove({move:false,changed:false,mark,original:{...mark,x:99}});
  assert.deepEqual(mark,{type:'redact',x:4,y:5,w:6,h:7});
 });
+
+
+test('redacted export render failure aborts before image encoding',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ let encoded=false;
+ const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>{encoded=true;cb(new Blob([c.toBuffer('image/png')]))};return c}};
+ const page={getViewport:()=>({width:20,height:20}),render(){return {promise:Promise.reject(new Error('synthetic page render failure')),cancel(){}}}};
+ const sources=new Map([['failed-render-source',{view:{getPage:async()=>page}}]]);
+ const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
+ const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(lib,sources,document,()=>({redactStatus:{textContent:''}}));
+ const plan=[{p:{source:'failed-render-source',number:1,w:20,h:20,extra:0,marks:[{type:'redact'}]},scale:1,w:20,h:20,regions:[{x:1,y:1,w:5,h:5}]}];
+ await assert.rejects(fn(plan),/synthetic page render failure/);
+ assert.equal(encoded,false,'a failed render must never reach PNG encoding');
+});
