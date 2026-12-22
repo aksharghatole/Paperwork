@@ -169,3 +169,23 @@ test('redaction plan lowers scale when ceil rounding exceeds the per-page pixel 
  assert.equal(item.h,Math.ceil(page.h*item.scale));
  assert.ok(item.w*item.h<=8_000_000);
 });
+
+test('redaction plan rejects non-finite, empty, and fully off-page mask geometry',()=>{
+ const invalid=[
+  {x:NaN,y:1,w:2,h:2},
+  {x:1,y:Infinity,w:2,h:2},
+  {x:1,y:1,w:0,h:2},
+  {x:1,y:1,w:2,h:-1},
+  {x:10,y:1,w:2,h:2},
+  {x:1,y:10,w:2,h:2},
+  {x:-3,y:1,w:2,h:2},
+  {x:1,y:-3,w:2,h:2}
+ ];
+ for(const mark of invalid){
+  const page={w:10,h:10,marks:[{type:'redact',...mark}]};
+  assert.throws(()=>makeRedactionPlan([page],()=>true)(),/outside its page/,JSON.stringify(mark));
+ }
+ // A mask crossing the page boundary is valid and is clipped during rendering.
+ const partial={w:10,h:10,marks:[{type:'redact',x:-1,y:1,w:3,h:2}]};
+ assert.equal(makeRedactionPlan([partial],()=>true)()[0].regions.length,1);
+});
