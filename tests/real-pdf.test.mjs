@@ -159,3 +159,13 @@ test('redaction plan rejects excessive page counts and invalid mask geometry',()
  assert.throws(()=>makeRedactionPlan([{...page,w:14401}],()=>true)(),/Unsupported page dimensions/);
  assert.throws(()=>makeRedactionPlan([{...page,marks:[{type:'redact',x:9,y:9,w:2,h:2}]}],()=>true)(),/outside its page/);
 });
+
+
+test('redaction plan lowers scale when ceil rounding exceeds the per-page pixel budget',()=>{
+ const page={w:89,h:14350,marks:[{type:'redact',x:1,y:1,w:2,h:2}]};
+ const [item]=makeRedactionPlan([page],()=>true)();
+ assert.ok(item.scale<2.5);
+ assert.equal(item.w,Math.ceil(page.w*item.scale));
+ assert.equal(item.h,Math.ceil(page.h*item.scale));
+ assert.ok(item.w*item.h<=8_000_000);
+});
