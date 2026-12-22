@@ -138,3 +138,54 @@ test('redacted export cancellation stops an in-flight page render before encodin
  await assert.rejects(pending,{name:'AbortError'});
  assert.equal(renderCancelled,true);assert.equal(encoded,false);
 });
+
+
+const makeRedactionPlan=new Function('pages','hasRedactions',
+ html.slice(html.indexOf('function redactionPlan'),html.indexOf("$('redactExport').onclick"))+';return redactionPlan');
+
+test('redaction plan keeps rounded canvases within per-page and aggregate pixel budgets',()=>{
+ const page=()=>({w:14400,h:14400,marks:[{type:'redact',x:1,y:1,w:2,h:2}]});
+ const plan=makeRedactionPlan(Array.from({length:12},page),()=>true)();
+ assert.equal(plan.length,12);
+ let total=0;
+ for(const item of plan){const count=item.w*item.h;assert.ok(count<=8_000_000);total+=count}
+ assert.ok(total<=100_000_000);
+ assert.throws(()=>makeRedactionPlan(Array.from({length:13},page),()=>true)(),/100-megapixel/);
+});
+
+test('redaction plan rejects excessive page counts and invalid mask geometry',()=>{
+ const page={w:10,h:10,marks:[{type:'redact',x:1,y:1,w:2,h:2}]};
+ assert.throws(()=>makeRedactionPlan(Array.from({length:41},()=>page),()=>true)(),/at most 40 pages/);
+ assert.throws(()=>makeRedactionPlan([{...page,w:14401}],()=>true)(),/Unsupported page dimensions/);
+ assert.throws(()=>makeRedactionPlan([{...page,marks:[{type:'redact',x:10,y:9,w:2,h:2}]}],()=>true)(),/outside its page/);
+});
+
+
+test('redaction plan lowers scale when ceil rounding exceeds the per-page pixel budget',()=>{
+ const page={w:89,h:14350,marks:[{type:'redact',x:1,y:1,w:2,h:2}]};
+ const [item]=makeRedactionPlan([page],()=>true)();
+ assert.ok(item.scale<2.5);
+ assert.equal(item.w,Math.ceil(page.w*item.scale));
+ assert.equal(item.h,Math.ceil(page.h*item.scale));
+ assert.ok(item.w*item.h<=8_000_000);
+});
+
+test('redaction plan rejects non-finite, empty, and fully off-page mask geometry',()=>{
+ const invalid=[
+  {x:NaN,y:1,w:2,h:2},
+  {x:1,y:Infinity,w:2,h:2},
+  {x:1,y:1,w:0,h:2},
+  {x:1,y:1,w:2,h:-1},
+  {x:10,y:1,w:2,h:2},
+  {x:1,y:10,w:2,h:2},
+  {x:-3,y:1,w:2,h:2},
+  {x:1,y:-3,w:2,h:2}
+ ];
+ for(const mark of invalid){
+  const page={w:10,h:10,marks:[{type:'redact',...mark}]};
+  assert.throws(()=>makeRedactionPlan([page],()=>true)(),/outside its page/,JSON.stringify(mark));
+ }
+ // A mask crossing the page boundary is valid and is clipped during rendering.
+ const partial={w:10,h:10,marks:[{type:'redact',x:-1,y:1,w:3,h:2}]};
+ assert.equal(makeRedactionPlan([partial],()=>true)()[0].regions.length,1);
+});
