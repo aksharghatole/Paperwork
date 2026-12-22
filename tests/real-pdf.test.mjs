@@ -123,3 +123,18 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
   assert.ok(Math.abs(secondPixels.viewport.height-180)<.01);
  }finally{await exported.destroy();await view.destroy()}
 });
+
+test('redacted export cancellation stops an in-flight page render before encoding',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ let encoded=false,renderCancelled=false;
+ const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>{encoded=true;cb(new Blob([c.toBuffer('image/png')]))};return c}};
+ const page={getViewport:()=>({width:20,height:20}),render(){let reject;const promise=new Promise((_,r)=>{reject=r});return {promise,cancel(){renderCancelled=true;reject(new DOMException('cancelled','AbortError'))}}}};
+ const sources=new Map([['cancel-source',{view:{getPage:async()=>page}}]]);
+ const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
+ const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(lib,sources,document,()=>({redactStatus:{textContent:''}}));
+ const controller=new AbortController();
+ const plan=[{p:{source:'cancel-source',number:1,w:20,h:20,extra:0,marks:[{type:'redact'}]},scale:1,w:20,h:20,regions:[{x:1,y:1,w:5,h:5}]}];
+ const pending=fn(plan,controller.signal);await new Promise(resolve=>setImmediate(resolve));controller.abort();
+ await assert.rejects(pending,{name:'AbortError'});
+ assert.equal(renderCancelled,true);assert.equal(encoded,false);
+});
