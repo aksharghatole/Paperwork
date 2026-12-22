@@ -189,3 +189,18 @@ test('redaction plan rejects non-finite, empty, and fully off-page mask geometry
  const partial={w:10,h:10,marks:[{type:'redact',x:-1,y:1,w:3,h:2}]};
  assert.equal(makeRedactionPlan([partial],()=>true)()[0].regions.length,1);
 });
+
+
+const rollbackCancelledMove=new Function('clone',html.slice(html.indexOf('function rollbackCancelledMove'),html.indexOf('function endGesture'))+';return rollbackCancelledMove')((value)=>JSON.parse(JSON.stringify(value)));
+test('cancelled annotation move restores its original geometry',()=>{
+ const mark={type:'redact',x:40,y:50,w:80,h:90};
+ const original={...mark};
+ mark.x+=120;mark.y-=20;
+ rollbackCancelledMove({move:true,changed:true,mark,original});
+ assert.deepEqual(mark,original);
+});
+test('cancelled annotation draft or untouched selection does not mutate a mark',()=>{
+ const mark={type:'redact',x:4,y:5,w:6,h:7};
+ rollbackCancelledMove({move:false,changed:false,mark,original:{...mark,x:99}});
+ assert.deepEqual(mark,{type:'redact',x:4,y:5,w:6,h:7});
+});
