@@ -466,7 +466,7 @@ async function buildRedactedPDF(plan,signal){
  let embeddedBytes=0;
  for(let i=0;i<plan.length;i++){
   checkCancelled();
-  const {p,scale,regions,w,h}=plan[i],source=sources.get(p.source),page=await source.view.getPage(p.number),v=page.getViewport({scale}),canvas=document.createElement('canvas');
+  const {p,scale,regions,w,h}=plan[i],source=sources.get(p.source),page=await source.view.getPage(p.number);\n  checkCancelled();\n  const v=page.getViewport({scale}),canvas=document.createElement('canvas');
   $('redactStatus').textContent='Rebuilding page '+(i+1)+' of '+plan.length+'…';
   canvas.width=w;canvas.height=h;
   try{
