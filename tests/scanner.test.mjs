@@ -18,12 +18,12 @@ test('crop rejects sparse edge arrays instead of calculating NaN geometry',()=>{
 test('fit rejects finite dimensions whose aspect ratio underflows PDF geometry',()=>{
  assert.throws(()=>fitPage(1e308,1e-308),/aspect ratio cannot be represented/);
  assert.throws(()=>fitPage(1e-308,1e308),/aspect ratio cannot be represented/);
+ assert.throws(()=>fitPage(1e-200,1e200),/aspect ratio cannot be represented/);
 });
 test('fit rejects invalid dimensions and keeps all supported output geometry finite',()=>{
  for(const [width,height] of [[0,1],[-1,1],[NaN,10],[Infinity,10],[10,-Infinity]])assert.throws(()=>fitPage(width,height),/Invalid image size/);
  for(const size of ['a4','letter']){
   for(const [width,height] of [[1,1],[1800,900],[900,1800],[1e-100,1e100]]){
-   if(width===1e-100)continue; // Ratios outside representable page geometry are rejected separately.
    const p=fitPage(width,height,size);
    for(const key of ['x','y','w','h','pageWidth','pageHeight'])assert.ok(Number.isFinite(p[key])&&p[key]>0);
    assert.ok(p.x>=18-1e-9&&p.y>=18-1e-9);
