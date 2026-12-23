@@ -223,7 +223,7 @@ test('redacted export render failure aborts before image encoding',async()=>{
 
 const historyFns=new Function('clone','pages','current','history','future','busy','controls','refresh',
  html.slice(html.indexOf('function checkpoint()'),html.indexOf('function setTool('))+
- ';return {checkpoint,restore,getCurrent:()=>current,setCurrent:value=>{current=value},getPages:()=>pages}');
+ ';return {checkpoint,restore,getCurrent:()=>current,setCurrent:value=>{current=value},getPages:()=>pages,getFuture:()=>future}');
 test('redaction marks survive undo and redo without mutating saved history',()=>{
  const clone=value=>JSON.parse(JSON.stringify(value));
  let pages=[{id:'page-1',marks:[]}],current=0,busy=false;
@@ -250,7 +250,7 @@ test('a new redaction edit after undo clears the redo branch',()=>{
  checkpoint();pages[0].marks.push({id:'first',type:'redact',x:1,y:1,w:2,h:2});
  restore(history,future);pages=state.getPages();
  checkpoint();pages[0].marks.push({id:'replacement',type:'redact',x:5,y:5,w:3,h:3});
- assert.equal(future.length,0);
- restore(future,history);pages=state.getPages();
+ assert.equal(state.getFuture().length,0);
+ restore(state.getFuture(),history);pages=state.getPages();
  assert.deepEqual(pages[0].marks,[{id:'replacement',type:'redact',x:5,y:5,w:3,h:3}]);
 });
