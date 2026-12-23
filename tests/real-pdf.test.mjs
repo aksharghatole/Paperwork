@@ -15,7 +15,7 @@ test('real PDF export contains reviewed searchable text',async()=>{
  const out=await lib.PDFDocument.create(),[dest]=await out.copyPages(original,[0]);out.addPage(dest);
  const font=await out.embedFont(lib.StandardFonts.Helvetica);
  await addOCRLayer(out,dest,{view},{number:1,ocrText:'Paperwork searchable test'},font);
- const exported=await pdfjs.getDocument({data:await out.save(),isEvalSupported:false}).promise;
+ const exported=await pdfjs.getDocument({data:await out.save(),...PDF_OPTIONS}).promise;
  try{const page=await exported.getPage(1);const content=await page.getTextContent();assert.ok(content.items.some(i=>i.str.includes('Paperwork searchable test')))}finally{await exported.destroy();await view.destroy()}
 });
 
