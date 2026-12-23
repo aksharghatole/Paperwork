@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import * as lib from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 const html=fs.readFileSync('index.html','utf8');
+const PDF_OPTIONS={isEvalSupported:false,standardFontDataUrl:new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url).href};
 const norm=html.slice(html.indexOf('function normalizeOCRText'),html.indexOf('async function addOCRLayer'));
 const layer=html.slice(html.indexOf('async function addOCRLayer'),html.indexOf('// Reviewed manual transcription'));
 const addOCRLayer=new Function('lib',norm+layer+';return addOCRLayer')(lib);
 test('real PDF export contains reviewed searchable text',async()=>{
  const original=await lib.PDFDocument.create();original.addPage([600,800]);
  const bytes=await original.save();
- const view=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
+ const view=await pdfjs.getDocument({data:bytes.slice(),...PDF_OPTIONS}).promise;
  const out=await lib.PDFDocument.create(),[dest]=await out.copyPages(original,[0]);out.addPage(dest);
  const font=await out.embedFont(lib.StandardFonts.Helvetica);
  await addOCRLayer(out,dest,{view},{number:1,ocrText:'Paperwork searchable test'},font);
@@ -21,13 +22,13 @@ test('real PDF export contains reviewed searchable text',async()=>{
 test('image-only redaction removes source text and metadata',async()=>{
  const {createCanvas}=await import('@napi-rs/canvas');
  const original=await lib.PDFDocument.create();original.setTitle('PRIVATE_METADATA');const p=original.addPage([200,200]);p.drawText('PRIVATE_TEXT',{x:20,y:100,size:16});
- const view=await pdfjs.getDocument({data:await original.save(),isEvalSupported:false}).promise;
+ const view=await pdfjs.getDocument({data:await original.save(),...PDF_OPTIONS}).promise;
  const sources=new Map([['source',{view}]]);
  const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')]));return c}};
  const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
  const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(lib,sources,document,()=>({}));
  const bytes=await fn([{p:{source:'source',number:1,w:200,h:200,extra:0,marks:[{type:'redact'}]},scale:1,w:200,h:200,regions:[{x:10,y:70,w:180,h:60}]}]);
- const exported=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
+ const exported=await pdfjs.getDocument({data:bytes.slice(),...PDF_OPTIONS}).promise;
  try{const page=await exported.getPage(1);assert.equal((await page.getTextContent()).items.length,0);assert.equal((await page.getAnnotations()).length,0);assert.notEqual((await exported.getMetadata()).info.Title,'PRIVATE_METADATA');const canvas=createCanvas(200,200);await page.render({canvasContext:canvas.getContext('2d'),viewport:page.getViewport({scale:1})}).promise;assert.deepEqual(Array.from(canvas.getContext('2d').getImageData(50,100,1,1).data),[0,0,0,255])}finally{await exported.destroy();await view.destroy()}
 });
 const layout=new Function(html.slice(html.indexOf('function posterLayout('),html.indexOf('const posterDialog='))+';return posterLayout')();
@@ -49,7 +50,7 @@ test('poster PDF has six correctly sized A4 sheets',async()=>{
  const pdf=await lib.PDFDocument.load(bytes);assert.equal(pdf.getPageCount(),6);
  for(const page of pdf.getPages()){assert.ok(Math.abs(page.getWidth()-210*72/25.4)<.01);assert.ok(Math.abs(page.getHeight()-297*72/25.4)<.01)}
  // Render real output: the same 10 mm blue overlap must appear on both adjacent sheets.
- const view=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
+ const view=await pdfjs.getDocument({data:bytes.slice(),...PDF_OPTIONS}).promise;
  const pt=mm=>mm*72/25.4;
  async function render(n){const page=await view.getPage(n),viewport=page.getViewport({scale:1});const c=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));const context=c.getContext('2d');await page.render({canvasContext:context,viewport}).promise;return (x,y)=>Array.from(context.getImageData(Math.round(pt(x)),Math.round(pt(y)),1,1).data).slice(0,3)}
  const color=(actual,expected)=>assert.ok(actual.every((v,i)=>Math.abs(v-expected[i])<35),`Expected ${expected}, got ${actual}`);
@@ -83,7 +84,7 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
  field.setText('PRIVATE_FORM_VALUE');field.addToPage(first,{x:20,y:20,width:100,height:20});
  await original.attach(Buffer.from('PRIVATE_ATTACHMENT_PAYLOAD_123'),'private.txt',{mimeType:'text/plain'});
  const sourceBytes=await original.save();
- const view=await pdfjs.getDocument({data:sourceBytes,isEvalSupported:false}).promise;
+ const view=await pdfjs.getDocument({data:sourceBytes,...PDF_OPTIONS}).promise;
  const source='multi-page-source',sources=new Map([[source,{view}]]);
  const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')]));return c}};
  const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
@@ -95,7 +96,7 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
   pages.push({p:{source,number:n,w:viewport.width,h:viewport.height,extra:0,marks:regions.map(r=>({type:'redact',...r}))},
     scale:1,w:Math.ceil(viewport.width),h:Math.ceil(viewport.height),regions});
  }
- const bytes=await fn(pages),exported=await pdfjs.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;
+ const bytes=await fn(pages),exported=await pdfjs.getDocument({data:bytes.slice(),...PDF_OPTIONS}).promise;
  try{
   assert.equal(exported.numPages,2);
   for(let n=1;n<=2;n++){
