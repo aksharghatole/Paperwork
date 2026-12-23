@@ -222,20 +222,20 @@ test('redacted export render failure aborts before image encoding',async()=>{
 
 const historyFns=new Function('clone','pages','current','history','future','busy','controls','refresh',
  html.slice(html.indexOf('function checkpoint()'),html.indexOf('function setTool('))+
- ';return {checkpoint,restore,getCurrent:()=>current,setCurrent:value=>{current=value}}');
+ ';return {checkpoint,restore,getCurrent:()=>current,setCurrent:value=>{current=value},getPages:()=>pages}}');
 test('redaction marks survive undo and redo without mutating saved history',()=>{
  const clone=value=>JSON.parse(JSON.stringify(value));
  let pages=[{id:'page-1',marks:[]}],current=0,busy=false;
  const history=[],future=[];let refreshes=0;
  const controls=()=>{},refresh=()=>{refreshes++};
- const {checkpoint,restore}=historyFns(clone,pages,current,history,future,busy,controls,refresh);
+ const state=historyFns(clone,pages,current,history,future,busy,controls,refresh),{checkpoint,restore}=state;
  checkpoint();
  pages[0].marks.push({id:'mask-1',type:'redact',x:10,y:20,w:30,h:40});
- restore(history,future);
+ restore(history,future);pages=state.getPages();
  assert.deepEqual(pages[0].marks,[]);
  assert.equal(history.length,0);
  assert.equal(future.length,1);
- restore(future,history);
+ restore(future,history);pages=state.getPages();
  assert.deepEqual(pages[0].marks,[{id:'mask-1',type:'redact',x:10,y:20,w:30,h:40}]);
  assert.equal(history.length,1);
  assert.equal(future.length,0);
@@ -245,11 +245,11 @@ test('a new redaction edit after undo clears the redo branch',()=>{
  const clone=value=>JSON.parse(JSON.stringify(value));
  let pages=[{id:'page-1',marks:[]}],current=0,busy=false;
  const history=[],future=[];const controls=()=>{},refresh=()=>{};
- const {checkpoint,restore}=historyFns(clone,pages,current,history,future,busy,controls,refresh);
+ const state=historyFns(clone,pages,current,history,future,busy,controls,refresh),{checkpoint,restore}=state;
  checkpoint();pages[0].marks.push({id:'first',type:'redact',x:1,y:1,w:2,h:2});
- restore(history,future);
+ restore(history,future);pages=state.getPages();
  checkpoint();pages[0].marks.push({id:'replacement',type:'redact',x:5,y:5,w:3,h:3});
  assert.equal(future.length,0);
- restore(future,history);
+ restore(future,history);pages=state.getPages();
  assert.deepEqual(pages[0].marks,[{id:'replacement',type:'redact',x:5,y:5,w:3,h:3}]);
 });
