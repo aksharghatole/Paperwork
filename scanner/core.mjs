@@ -3,7 +3,7 @@ export function cropRect(width,height,edges){
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1)throw Error('Invalid image dimensions');
  if(!Array.isArray(edges)||edges.length!==4)throw Error('Crop requires four edge values');
  const [left,top,right,bottom]=edges;
- if(!edges.every(x=>Number.isFinite(x)&&x>=0&&x<=90)||left+right>=95||top+bottom>=95)throw Error('Crop must retain at least 5% of each dimension');
+ if([0,1,2,3].some(i=>!Number.isFinite(edges[i])||edges[i]<0||edges[i]>90)||left+right>=95||top+bottom>=95)throw Error('Crop must retain at least 5% of each dimension');
  const x=Math.floor(width*left/100),y=Math.floor(height*top/100),endX=Math.ceil(width*(1-right/100)),endY=Math.ceil(height*(1-bottom/100));
  return {x,y,w:Math.max(1,endX-x),h:Math.max(1,endY-y)};
 }
