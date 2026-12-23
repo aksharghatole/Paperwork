@@ -146,12 +146,12 @@ const makeRedactionPlan=new Function('pages','hasRedactions',
 
 test('redaction plan keeps rounded canvases within per-page and aggregate pixel budgets',()=>{
  const page=()=>({w:14400,h:14400,marks:[{type:'redact',x:1,y:1,w:2,h:2}]});
- const plan=makeRedactionPlan(Array.from({length:12},page),()=>true)();
+ const plan=makeRedactionPlan(Array.from({length:8},page),()=>true)();
  assert.equal(plan.length,12);
  let total=0;
- for(const item of plan){const count=item.w*item.h;assert.ok(count<=8_000_000);total+=count}
- assert.ok(total<=100_000_000);
- assert.throws(()=>makeRedactionPlan(Array.from({length:13},page),()=>true)(),/100-megapixel/);
+ for(const item of plan){const count=item.w*item.h;assert.ok(count<=4_000_000);total+=count}
+ assert.ok(total<=32_000_000);
+ assert.throws(()=>makeRedactionPlan(Array.from({length:9},page),()=>true)(),/32-megapixel/);
 });
 
 test('redaction plan rejects excessive page counts and invalid mask geometry',()=>{
