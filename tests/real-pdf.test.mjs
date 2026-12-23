@@ -254,3 +254,20 @@ test('a new redaction edit after undo clears the redo branch',()=>{
  restore(state.getFuture(),history);pages=state.getPages();
  assert.deepEqual(pages[0].marks,[{id:'replacement',type:'redact',x:5,y:5,w:3,h:3}]);
 });
+
+test('redacted export cancellation while loading a source page prevents rendering',async()=>{
+ let resolvePage,renderCalls=0;
+ const page={getViewport:()=>({width:20,height:20}),render(){renderCalls++;return {promise:Promise.resolve(),cancel(){}}}};
+ const sources=new Map([['loading-source',{view:{getPage:()=>new Promise(resolve=>{resolvePage=resolve})}}]]);
+ const document={createElement(){throw new Error('canvas must not be allocated after cancellation')}}; 
+ const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('cancelRedacted').onclick"));
+ const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(lib,sources,document,()=>({redactStatus:{textContent:''}}));
+ const controller=new AbortController();
+ const plan=[{p:{source:'loading-source',number:1,w:20,h:20,extra:0,marks:[{type:'redact'}]},scale:1,w:20,h:20,regions:[{x:1,y:1,w:5,h:5}]}];
+ const pending=fn(plan,controller.signal);
+ await new Promise(resolve=>setImmediate(resolve));
+ controller.abort();
+ resolvePage(page);
+ await assert.rejects(pending,{name:'AbortError'});
+ assert.equal(renderCalls,0,'cancelled source pages must never start rendering');
+});
