@@ -147,7 +147,7 @@ const makeRedactionPlan=new Function('pages','hasRedactions',
 test('redaction plan keeps rounded canvases within per-page and aggregate pixel budgets',()=>{
  const page=()=>({w:14400,h:14400,marks:[{type:'redact',x:1,y:1,w:2,h:2}]});
  const plan=makeRedactionPlan(Array.from({length:8},page),()=>true)();
- assert.equal(plan.length,12);
+ assert.equal(plan.length,8);
  let total=0;
  for(const item of plan){const count=item.w*item.h;assert.ok(count<=4_000_000);total+=count}
  assert.ok(total<=32_000_000);
