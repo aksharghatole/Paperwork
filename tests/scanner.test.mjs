@@ -11,3 +11,7 @@ test('crop rejects missing, extra, and non-array edge values',()=>{
  assert.throws(()=>cropRect(100,100,[10,20,30,40,50]),/four edge values/);
  assert.throws(()=>cropRect(100,100,{left:10,top:20,right:30,bottom:40}),/four edge values/);
 });
+test('crop rejects sparse edge arrays instead of calculating NaN geometry',()=>{
+ const sparse=[10,20,30,40];delete sparse[2];
+ assert.throws(()=>cropRect(100,100,sparse),/Crop must retain/);
+});
