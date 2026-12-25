@@ -322,3 +322,27 @@ test('redacted export clips a partially off-page mask while keeping adjacent pix
   assert.deepEqual(pixel(0,8),[255,255,255,255],'the mask does not spill beyond its vertical bounds');
  }finally{await output.destroy();await view.destroy()}
 });
+
+test('redacted export clips masks at the right, top and bottom page edges',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const original=await lib.PDFDocument.create();original.addPage([20,20]);
+ const view=await pdfjs.getDocument({data:await original.save(),...PDF_OPTIONS}).promise;
+ const source='other-edge-mask-source',sources=new Map([[source,{view}]]);
+ const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')]));return c}};
+ const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
+ const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(lib,sources,document,()=>({redactStatus:{textContent:''}}));
+ const marks=[{type:'redact',x:18,y:1,w:3,h:2},{type:'redact',x:1,y:-1,w:2,h:3},{type:'redact',x:1,y:18,w:2,h:3}];
+ const plan=[{p:{source,number:1,w:20,h:20,extra:0,marks},scale:2.5,w:50,h:50,regions:marks}];
+ const bytes=await fn(plan),output=await pdfjs.getDocument({data:bytes.slice(),...PDF_OPTIONS}).promise;
+ try{
+  const page=await output.getPage(1),viewport=page.getViewport({scale:1}),canvas=createCanvas(20,20);
+  await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+  const pixel=(x,y)=>Array.from(canvas.getContext('2d').getImageData(x,y,1,1).data);
+  assert.deepEqual(pixel(19,2),[0,0,0,255],'right-edge mask remains opaque');
+  assert.deepEqual(pixel(15,2),[255,255,255,255],'right-edge neighbors remain unchanged');
+  assert.deepEqual(pixel(2,0),[0,0,0,255],'top-edge mask remains opaque');
+  assert.deepEqual(pixel(2,4),[255,255,255,255],'top-edge neighbors remain unchanged');
+  assert.deepEqual(pixel(2,19),[0,0,0,255],'bottom-edge mask remains opaque');
+  assert.deepEqual(pixel(2,15),[255,255,255,255],'bottom-edge neighbors remain unchanged');
+ }finally{await output.destroy();await view.destroy()}
+});
