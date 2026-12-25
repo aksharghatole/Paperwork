@@ -12,7 +12,12 @@ export function fitPage(width,height,size='a4'){
  if(!['a4','letter'].includes(size))throw Error('Unknown PDF page size');
  const [pw,ph]=size==='a4'?[595.28,841.89]:[612,792];
  const [pageWidth,pageHeight]=width>height?[ph,pw]:[pw,ph],margin=18,scale=Math.min((pageWidth-2*margin)/width,(pageHeight-2*margin)/height);
- return {pageWidth,pageHeight,w:width*scale,h:height*scale,x:(pageWidth-width*scale)/2,y:(pageHeight-height*scale)/2};
+ const w=width*scale,h=height*scale;
+ // Reject finite inputs whose aspect ratio is too extreme to represent as non-zero PDF dimensions.
+ if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)throw Error('Image aspect ratio cannot be represented on a PDF page');
+ const x=(pageWidth-w)/2,y=(pageHeight-h)/2;
+ if(!Number.isFinite(x)||!Number.isFinite(y)||x<margin-1e-9||y<margin-1e-9||x+w>pageWidth-margin+1e-9||y+h>pageHeight-margin+1e-9)throw Error('Image dimensions cannot be fitted safely on a PDF page');
+ return {pageWidth,pageHeight,w,h,x,y};
 }
 export function filterPixels(pixels,mode,threshold=160){
  if(!['color','gray','ink'].includes(mode)||!Number.isFinite(threshold)||threshold<0||threshold>255)throw Error('Invalid filter');
