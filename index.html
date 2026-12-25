@@ -441,10 +441,10 @@ function redactionPlan(){
  let pixels=0;
  return pages.map(p=>{
   if(!Number.isFinite(p.w)||!Number.isFinite(p.h)||p.w<=0||p.h<=0||p.w>14400||p.h>14400)throw Error('Unsupported page dimensions.');
-  let scale=Math.min(2.5,Math.sqrt(8000000/(p.w*p.h))),w=Math.ceil(p.w*scale),h=Math.ceil(p.h*scale);
+  let scale=Math.min(2.5,Math.sqrt(4000000/(p.w*p.h))),w=Math.ceil(p.w*scale),h=Math.ceil(p.h*scale);
   // Ceil rounding can push a page just over its pixel budget; lower scale until the actual canvas fits.
-  while(w*h>8000000){scale*=Math.sqrt(8000000/(w*h))*0.999999;w=Math.ceil(p.w*scale);h=Math.ceil(p.h*scale)}
-  pixels+=w*h;if(pixels>100000000)throw Error('Redacted copy exceeds the 100-megapixel total limit.');
+  while(w*h>4000000){scale*=Math.sqrt(4000000/(w*h))*0.999999;w=Math.ceil(p.w*scale);h=Math.ceil(p.h*scale)}
+  pixels+=w*h;if(pixels>32000000)throw Error('Redacted copy exceeds the 32-megapixel total limit.');
   const regions=p.marks.filter(m=>m.type==='redact');
   for(const m of regions)if(![m.x,m.y,m.w,m.h].every(Number.isFinite)||m.w<=0||m.h<=0||m.x>=p.w||m.y>=p.h||m.x+m.w<=0||m.y+m.h<=0)throw Error('A redaction mark is outside its page. Move or remove it.');
   return {p,scale,regions,w,h};
