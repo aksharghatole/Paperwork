@@ -300,3 +300,25 @@ test('redacted export fails closed when a later page cannot render',async()=>{
  assert.equal(renderedPages,2);
  assert.equal(encodedPages,1,'the first page may be prepared internally, but no partial PDF bytes are returned or downloaded');
 });
+
+
+test('redacted export clips a partially off-page mask while keeping adjacent pixels untouched',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const original=await lib.PDFDocument.create();original.addPage([20,20]);
+ const view=await pdfjs.getDocument({data:await original.save(),...PDF_OPTIONS}).promise;
+ const source='clipped-mask-source',sources=new Map([[source,{view}]]);
+ const document={createElement(){const c=createCanvas(1,1);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')]));return c}};
+ const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
+ const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(lib,sources,document,()=>({redactStatus:{textContent:''}}));
+ const plan=[{p:{source,number:1,w:20,h:20,extra:0,marks:[{type:'redact',x:-1,y:1,w:3,h:2}]},
+  scale:2.5,w:50,h:50,regions:[{x:-1,y:1,w:3,h:2}]}];
+ const bytes=await fn(plan),output=await pdfjs.getDocument({data:bytes.slice(),...PDF_OPTIONS}).promise;
+ try{
+  const page=await output.getPage(1),viewport=page.getViewport({scale:1}),canvas=createCanvas(20,20);
+  await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+  const pixel=(x,y)=>Array.from(canvas.getContext('2d').getImageData(x,y,1,1).data);
+  assert.deepEqual(pixel(0,2),[0,0,0,255],'the portion of the mask inside the left page edge remains opaque black');
+  assert.deepEqual(pixel(4,2),[255,255,255,255],'pixels immediately outside the clipped mask remain unchanged');
+  assert.deepEqual(pixel(0,8),[255,255,255,255],'the mask does not spill beyond its vertical bounds');
+ }finally{await output.destroy();await view.destroy()}
+});
