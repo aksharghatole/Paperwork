@@ -271,3 +271,32 @@ test('redacted export cancellation while loading a source page prevents renderin
  await assert.rejects(pending,{name:'AbortError'});
  assert.equal(renderCalls,0,'cancelled source pages must never start rendering');
 });
+
+test('redacted export fails closed when a later page cannot render',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ let encodedPages=0,renderedPages=0;
+ const makePage=(fails=false)=>({
+  getViewport:()=>({width:20,height:20}),
+  render(){
+   renderedPages++;
+   return {promise:fails?Promise.reject(new Error('synthetic second-page render failure')):Promise.resolve(),cancel(){}};
+  }
+ });
+ const sources=new Map([['two-page-source',{view:{getPage:async number=>makePage(number===2)}}]]);
+ const document={createElement(){
+  const canvas=createCanvas(1,1);
+  return {
+   set width(value){canvas.width=value},get width(){return canvas.width},
+   set height(value){canvas.height=value},get height(){return canvas.height},
+   getContext:(...args)=>canvas.getContext(...args),
+   toBlob(callback){encodedPages++;callback(new Blob([canvas.toBuffer('image/png')]))}
+  };
+ }};
+ const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
+ const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(lib,sources,document,()=>({redactStatus:{textContent:''}}));
+ const plan=[1,2].map(number=>({p:{source:'two-page-source',number,w:20,h:20,extra:0,marks:[{type:'redact'}]},
+  scale:1,w:20,h:20,regions:[{x:1,y:1,w:5,h:5}]}));
+ await assert.rejects(fn(plan),/synthetic second-page render failure/);
+ assert.equal(renderedPages,2);
+ assert.equal(encodedPages,1,'the first page may be prepared internally, but no partial PDF bytes are returned or downloaded');
+});
