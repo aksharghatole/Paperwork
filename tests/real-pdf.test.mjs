@@ -168,7 +168,7 @@ test('redaction plan lowers scale when ceil rounding exceeds the per-page pixel 
  assert.ok(item.scale<2.5);
  assert.equal(item.w,Math.ceil(page.w*item.scale));
  assert.equal(item.h,Math.ceil(page.h*item.scale));
- assert.ok(item.w*item.h<=8_000_000);
+ assert.ok(item.w*item.h<=4_000_000);
 });
 
 test('redaction plan rejects non-finite, empty, and fully off-page mask geometry',()=>{
