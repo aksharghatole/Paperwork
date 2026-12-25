@@ -346,3 +346,27 @@ test('redacted export clips masks at the right, top and bottom page edges',async
   assert.deepEqual(pixel(2,15),[255,255,255,255],'bottom-edge neighbors remain unchanged');
  }finally{await output.destroy();await view.destroy()}
 });
+
+
+test('redacted export cancellation during PNG encoding prevents page embedding',async()=>{
+ let finishEncoding,encodingStarted=false,embedded=false;
+ const page={getViewport:()=>({width:20,height:20}),render:()=>({promise:Promise.resolve(),cancel(){}})};
+ const sources=new Map([['encoding-source',{view:{getPage:async()=>page}}]]);
+ const canvas={width:0,height:0,getContext:()=>({fillRect(){}}),
+  toBlob(callback){encodingStarted=true;finishEncoding=()=>callback(new Blob([Uint8Array.of(1,2,3)]));}};
+ const document={createElement:()=>canvas};
+ const output={setTitle(){},setAuthor(){},setSubject(){},setKeywords(){},setCreator(){},setProducer(){},
+  async embedPng(){embedded=true;throw Error('must not embed after cancellation')}};
+ const isolatedLib={...lib,PDFDocument:{create:async()=>output}};
+ const build=html.slice(html.indexOf('async function buildRedactedPDF'),html.indexOf("$('downloadRedacted').onclick"));
+ const fn=new Function('lib','sources','document','$',build+';return buildRedactedPDF')(isolatedLib,sources,document,()=>({redactStatus:{textContent:''}}));
+ const controller=new AbortController();
+ const plan=[{p:{source:'encoding-source',number:1,w:20,h:20,extra:0,marks:[{type:'redact'}]},
+  scale:1,w:20,h:20,regions:[{x:1,y:1,w:5,h:5}]}];
+ const pending=fn(plan,controller.signal);
+ while(!encodingStarted)await new Promise(resolve=>setImmediate(resolve));
+ controller.abort();
+ finishEncoding();
+ await assert.rejects(pending,{name:'AbortError'});
+ assert.equal(embedded,false,'cancelled PNG data must not be embedded in the output PDF');
+});
