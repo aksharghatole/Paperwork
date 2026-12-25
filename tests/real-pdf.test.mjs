@@ -117,8 +117,9 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
    assert.ok(xObjects,'flattened page must have an image resource');
    const entries=xObjects.entries();
    assert.equal(entries.length,1,'redacted pages must not retain source image objects');
-   const imageObject=output.context.lookup(entries[0][1],lib.PDFDict);
-   assert.equal(imageObject.get(lib.PDFName.of('Subtype'))?.toString(),'/Image');
+   const imageObject=output.context.lookup(entries[0][1]);
+   assert.ok(imageObject instanceof lib.PDFRawStream,'flattened XObject must be an image stream');
+   assert.equal(imageObject.dict.get(lib.PDFName.of('Subtype'))?.toString(),'/Image');
   }
   assert.ok(!Buffer.from(bytes).includes(Buffer.from('PRIVATE_ATTACHMENT_PAYLOAD_123')));
   async function renderedPixels(n){
