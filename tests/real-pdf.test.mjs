@@ -109,6 +109,18 @@ test('redacted copy flattens every page and drops forms, attachments, annotation
   assert.equal(output.getForm().getFields().length,0);
   assert.equal(output.catalog.lookup(lib.PDFName.of('Names')),undefined);
   assert.equal(output.getPageCount(),2);
+  // Each flattened page must contain only its newly rendered page image. In particular,
+  // the source page's independently embedded image must not survive as a separate XObject.
+  for(const page of output.getPages()){
+   const resources=page.node.Resources();
+   const xObjects=resources?.lookup(lib.PDFName.of('XObject'),lib.PDFDict);
+   assert.ok(xObjects,'flattened page must have an image resource');
+   const entries=xObjects.entries();
+   assert.equal(entries.length,1,'redacted pages must not retain source image objects');
+   const imageObject=output.context.lookup(entries[0][1]);
+   assert.ok(imageObject instanceof lib.PDFRawStream,'flattened XObject must be an image stream');
+   assert.equal(imageObject.dict.get(lib.PDFName.of('Subtype'))?.toString(),'/Image');
+  }
   assert.ok(!Buffer.from(bytes).includes(Buffer.from('PRIVATE_ATTACHMENT_PAYLOAD_123')));
   async function renderedPixels(n){
    const page=await exported.getPage(n),viewport=page.getViewport({scale:1});
